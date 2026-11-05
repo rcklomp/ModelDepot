@@ -10,3 +10,4 @@ scripts
 .env
 .pytest_cache
 *.egg-info
+dist

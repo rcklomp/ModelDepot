@@ -36,12 +36,39 @@ cp .env.example .env && nano .env            # set DATA_DIR=/volume1/docker/mode
 docker compose up -d --build
 ```
 
+**B. Build on your Mac (or any machine with Docker) and copy the image to the NAS** (no build tools needed on the NAS). You need Docker Desktop **installed and running** on the Mac, and the internet.
+
 ```bash
-# B. build on your Mac, ship the image (no build tools needed on the NAS)
-docker build --platform linux/amd64 -t modeldepot:latest .
-docker save modeldepot:latest | ssh <nas> 'docker load'
-# then on the NAS, in a folder with docker-compose.yml and .env:  docker compose up -d
+git clone http://klompnas3971.lan:3000/ronald/ModelDepot.git && cd ModelDepot   # if the Mac cannot find klompnas3971.lan, use the NAS's IP address
+scripts/build-image.sh
 ```
+
+The script finds its own folder, so it works from wherever you start it. (The plain command `docker build ... .` only works from inside the folder: the final `.` means "this folder".) The script checks the machine first and stops with a plain sentence when something is missing (Docker not running, wrong folder, no disk space). Then it builds the image for the NAS's CPU (linux/amd64), **starts it once and asks it which version it is**, and saves it as `dist/modeldepot-<version>.tar.gz`. On a Mac with an Apple chip the build runs under emulation and takes 5-15 minutes the first time; it looks stuck at `pip install`, it is not. It ends by printing the commands for the NAS, which are:
+
+```bash
+scp dist/modeldepot-<version>.tar.gz docker-compose.yml .env <nas-user>@<nas>:/volume1/docker/modeldepot-app/    # .env = .env.example filled in (DATA_DIR=/volume1/docker/modeldepot)
+ssh <nas-user>@<nas>
+cd /volume1/docker/modeldepot-app
+sudo docker load < modeldepot-<version>.tar.gz       # Synology: Docker needs root. If "docker: command not found", try /usr/local/bin/docker
+sudo docker-compose up -d                            # the DS713+ has docker-compose with a dash (see above)
+```
+
+Then open the GUI: the footer (bottom right) shows the version that is running.
+
+**If the build does not work**
+
+| What you see | What it means | What to do |
+|---|---|---|
+| `docker: command not found` | Docker is not installed | Install Docker Desktop, start it |
+| `Cannot connect to the Docker daemon` | Docker Desktop is installed but not running (or still starting) | `open -a Docker`; wait until `docker info` shows a `Server:` section |
+| Docker Desktop opens but the daemon never answers (`no route to host` in its log) | its virtual machine did not start | Quit Docker Desktop completely (menu bar whale > Quit) and open it again |
+| `failed to read dockerfile` / `no such file or directory` | you are not in the `ModelDepot` folder | `cd` into the folder that contains the `Dockerfile` |
+| `exec format error` or `qemu: uncaught target signal` (Apple chip) | the amd64 emulation is not working | Docker Desktop > Settings > General > turn on "Use Rosetta for x86_64/amd64 emulation", Apply, build again |
+| `could not resolve host`, timeouts, TLS errors | no internet, a VPN or a proxy in the way | Try without the VPN; the build needs Docker Hub and PyPI |
+| `no space left on device` | Docker Desktop's disk is full | `docker system prune` (removes unused images), or raise the disk size in Settings > Resources |
+| Very slow at `pip install` | normal on an Apple chip (emulation) | wait; do not stop it |
+
+If you only need to check the code, you do not need the image: method A builds on the NAS itself.
 
 Open **http://\<nas\>:8090** (not 8000: your NAS already uses that for the restic backup server; change `PORT` in `.env` if 8090 is taken too). Memory use on the NAS is not measured; the application is one small Python process plus one more while a download runs, and
 nothing else (no database, no Node).
