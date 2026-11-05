@@ -27,6 +27,7 @@ a live server, `hub/` = the GUI API). The principles in the README (storage is t
 - A change lands on `main`; deploying it to a computer is a separate step (`docs/DEPLOYMENT.md`). Say that plainly instead of claiming a deploy.
 - Small commits, one change each; code first, its doc in the same commit. Commit messages end with the attribution lines from the session's system reminder.
 - Instructions for people (README, `docs/`) start from nothing: say what to install, which folder to be in and how to check it, and test them from an empty folder.
+  Do not assume what kind of computer they have either (a NAS, a Mac, a Linux server; Intel or ARM): write what applies to all of them, and give every difference (CPU type, `sudo`, folder paths) as a choice with a way to find out which one applies. A script prints only advice that is true for the choice that was made.
 
 **This repository is public: no private details in it.** No host names, IP addresses, device models, user names, paths on a particular person's computer, and no wording that points at
 a specific person or role, in code, comments, docs, tests or commit messages. Use placeholders such as `<depot-host>` and `<repository-address>`. Notes that need such details
