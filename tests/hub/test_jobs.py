@@ -99,6 +99,12 @@ def test_bad_requests_and_not_enough_disk_are_refused_up_front(make_live, monkey
     api = Api(mine)
     assert api.post("/api/hub/jobs", {"source": "hf", "id": "not a repo!"}).status_code == 400
     assert api.post("/api/hub/jobs", {"source": "civitai", "id": "abc"}).status_code == 400
+    r = api.post("/api/hub/jobs", {"source": "civitai", "id": "123", "site": "evil.example"})
+    assert r.status_code == 400 and "civitai.red" in r.json()["detail"]
+    # civitai.red is accepted: the request gets as far as the disk check (and is refused there, so nothing is started)
+    r = api.post("/api/hub/jobs", {"source": "civitai", "id": "123", "site": "civitai.red", "total_bytes": 10**18})
+    assert r.status_code == 400 and "not enough free space" in r.json()["detail"]
+    assert api.get("/api/hub/search", source="civitai", site="evil.example").status_code == 400
     assert api.post("/api/hub/jobs", {"source": "ftp", "id": "a/b"}).status_code == 400
     r = api.post("/api/hub/jobs", {"source": "hf", "id": "acme/huge", "total_bytes": 10**18})
     assert r.status_code == 400 and "not enough free space" in r.json()["detail"]

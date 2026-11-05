@@ -80,6 +80,8 @@ def _build_parser() -> argparse.ArgumentParser:
                     help="Civitai model version id (the numeric version, not model id)")
     cv.add_argument("--token", default=os.environ.get("CIVITAI_API_KEY", ""),
                     help="Civitai API token (default: $CIVITAI_API_KEY)")
+    cv.add_argument("--site", default="civitai.com", choices=["civitai.com", "civitai.red"],
+                    help="which Civitai site to ask (same accounts and version ids; civitai.red also lists mature models)")
     cv.add_argument("--type", default=None,
                     help="only download files of this type (e.g. 'Model', 'VAE')")
     cv.add_argument("--format", default=None,
@@ -365,7 +367,9 @@ def _slug(s: str) -> str:
 
 def _cmd_ingest_civitai(args) -> int:
     from . import civitai_source, transaction
+    from server.hub.upstream import civitai_base
 
+    base = civitai_base(args.site)
     settings = load_settings()
     storage = FilesystemStorage(settings)
     storage.ensure_layout()
@@ -380,7 +384,7 @@ def _cmd_ingest_civitai(args) -> int:
         print(f"fetching Civitai version {args.version_id} ...")
         snap = civitai_source.fetch(
             args.version_id, staging, token=args.token,
-            file_type=args.type, file_format=args.format,
+            file_type=args.type, file_format=args.format, api_base=base,
         )
         print(f"  model: {snap.model_name} (id {snap.model_id})")
         print(f"  version: {snap.version_name} (id {snap.version_id}), "
@@ -389,7 +393,7 @@ def _cmd_ingest_civitai(args) -> int:
         staged = civitai_source.to_staged_snapshot(snap)
         result = transaction.ingest(
             repo, staged, source_kind="civitai",
-            source_ref=civitai_source.civitai_source_url(snap.model_id, snap.version_id),
+            source_ref=civitai_source.civitai_source_url(snap.model_id, snap.version_id, base),
             ref_name=args.ref, license_name=snap.license_name,
             update_ref=not args.no_update_ref,
             allow_incomplete_shards=args.allow_incomplete_shards,

@@ -46,7 +46,7 @@ export default async function settings(page) {
     };
     const cards = h('div', { class: 'cards' },
       tokenCard('Hugging Face token', 'hf_token', s.hf_token_set, s.hf_token_from_env, 'It lets the server download gated and private repositories with your account.'),
-      tokenCard('Civitai API key', 'civitai_token', s.civitai_token_set, s.civitai_token_from_env, 'Civitai only lets signed-in accounts download, so this is needed for every Civitai download.'),
+      tokenCard('Civitai API key', 'civitai_token', s.civitai_token_set, s.civitai_token_from_env, 'Civitai only lets signed-in accounts download, so this is needed for every Civitai download. The same key is sent to civitai.com and civitai.red.'),
       h('section', { class: 'card' }, h('h2', null, 'Downloads'),
         h('form', { onsubmit: (e) => { e.preventDefault(); save({ download_window: win.value.trim(), max_concurrent: Math.max(1, Math.min(4, parseInt(conc.value, 10) || 1)) }, 'Download settings saved'); } },
           h('div', { class: 'field' }, h('label', { for: 'win' }, 'Download window'), win,

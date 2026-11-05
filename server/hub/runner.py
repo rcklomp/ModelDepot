@@ -60,13 +60,15 @@ def run(spec: dict) -> int:
                                         allow_incomplete_shards=bool(spec.get("allow_incomplete_shards")))
         else:
             from ingester import civitai_source
+            from .upstream import civitai_base
+            base = civitai_base(spec.get("site"))
             emit(phase="downloading")
             snap = civitai_source.fetch(int(spec["id"]), staging, token=os.environ.get("CIVITAI_API_KEY", ""),
-                                        file_type=spec.get("file_type"), file_format=spec.get("file_format"))
+                                        file_type=spec.get("file_type"), file_format=spec.get("file_format"), api_base=base)
             staged = civitai_source.to_staged_snapshot(snap)
             emit(phase="storing", done=0, of=len(staged.files))
             result = transaction.ingest(repo, staged, source_kind="civitai",
-                                        source_ref=civitai_source.civitai_source_url(snap.model_id, snap.version_id),
+                                        source_ref=civitai_source.civitai_source_url(snap.model_id, snap.version_id, base),
                                         ref_name="main", license_name=snap.license_name, progress=progress,
                                         allow_incomplete_shards=bool(spec.get("allow_incomplete_shards")))
         shutil.rmtree(staging, ignore_errors=True)

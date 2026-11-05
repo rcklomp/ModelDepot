@@ -22,6 +22,7 @@ from . import library, upstream
 
 class JobSpec(BaseModel):
     source: str = "hf"
+    site: str | None = None          # Civitai only: civitai.com (default) or civitai.red
     id: str
     type: str = "model"
     revision: str = "main"
@@ -131,35 +132,37 @@ def create_router(ctx) -> APIRouter:
 
     # ---- upstream search and the file picker -----------------------------
     @router.get("/search", dependencies=R)
-    def search(source: str = "hf", type: str = "model", q: str = "", sort: str = "downloads", filter: str = "", nsfw: bool = False, limit: int = 30):
+    def search(source: str = "hf", type: str = "model", q: str = "", sort: str = "downloads", filter: str = "", nsfw: bool = False, limit: int = 30, site: str = ""):
         try:
             if source == "hf":
                 res = upstream.hf_search(kind=type, q=q, sort=sort, fmt=filter, limit=min(limit, 100), token=ctx.hub_settings.get("hf_token"))
             elif source == "civitai":
                 res = upstream.civitai_search(q=q, model_type=filter, sort=sort if sort not in ("downloads", "likes") else "Most Downloaded",
-                                              nsfw=nsfw, limit=min(limit, 100), token=ctx.hub_settings.get("civitai_token"))
+                                              nsfw=nsfw, limit=min(limit, 100), token=ctx.hub_settings.get("civitai_token"), site=site)
             else:
                 raise HTTPException(400, "source must be hf or civitai")
         except upstream.UpstreamError as exc:
             raise HTTPException(exc.status if exc.status in (403, 404) else 502, str(exc))
+        except ValueError as exc:
+            raise HTTPException(400, str(exc))
         have = set(ctx.repo.list_repos())
         for r in res:
             r["in_library"] = r["source"] == "hf" and core_repo_id(r["type"], r["id"]) in have
         return {"results": res}
 
     @router.get("/upstream/files", dependencies=R)
-    def upstream_files(source: str = "hf", type: str = "model", id: str = "", revision: str = "main"):
+    def upstream_files(source: str = "hf", type: str = "model", id: str = "", revision: str = "main", site: str = ""):
         try:
             if source == "hf":
                 d = upstream.hf_describe(kind=type, repo_id=id, revision=revision, token=ctx.hub_settings.get("hf_token"))
                 d["in_library"] = core_repo_id(type, id) in set(ctx.repo.list_repos())
                 return d
             if source == "civitai":
-                return upstream.civitai_describe(version_id=int(id), token=ctx.hub_settings.get("civitai_token"))
+                return upstream.civitai_describe(version_id=int(id), token=ctx.hub_settings.get("civitai_token"), site=site)
         except upstream.UpstreamError as exc:
             raise HTTPException(exc.status if exc.status in (403, 404) else 502, str(exc))
-        except ValueError:
-            raise HTTPException(400, "bad id")
+        except ValueError as exc:
+            raise HTTPException(400, str(exc) if "site" in str(exc) else "bad id")
         raise HTTPException(400, "source must be hf or civitai")
 
     # ---- jobs --------------------------------------------------------------

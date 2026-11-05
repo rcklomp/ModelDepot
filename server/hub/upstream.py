@@ -15,6 +15,16 @@ import urllib.request
 
 HF_BASE = os.environ.get("MIRROR_UPSTREAM_HF", "https://huggingface.co").rstrip("/")
 CIVITAI_BASE = os.environ.get("MIRROR_UPSTREAM_CIVITAI", "https://civitai.com").rstrip("/")
+CIVITAI_SITES = {"civitai.com": CIVITAI_BASE, "civitai.red": "https://civitai.red"}   # one service, two addresses: same accounts, same version ids
+
+
+def civitai_base(site: str | None) -> str:
+    """The address of a Civitai site ('' or None = civitai.com). ValueError for anything else."""
+    if not site:
+        return CIVITAI_BASE
+    if site not in CIVITAI_SITES:
+        raise ValueError("site must be civitai.com or civitai.red")
+    return CIVITAI_SITES[site]
 
 WEIGHT_EXTS = (".gguf", ".safetensors", ".bin", ".pt", ".pth", ".ckpt", ".onnx", ".h5", ".msgpack", ".npz", ".tflite", ".ot", ".pkl")
 SUPPORT_EXTS = (".json", ".md", ".txt", ".model", ".jinja", ".tiktoken", ".yaml", ".yml", ".vocab", ".py")
@@ -188,8 +198,8 @@ def hf_describe(*, kind: str, repo_id: str, revision: str = "main", token: str =
 
 # ---------------------------------------------------------------- Civitai
 
-def _civitai_get(path: str, params: dict | None, token: str):
-    url = CIVITAI_BASE + path + (("?" + urllib.parse.urlencode({k: v for k, v in params.items() if v not in (None, "")})) if params else "")
+def _civitai_get(path: str, params: dict | None, token: str, base: str | None = None):
+    url = (base or CIVITAI_BASE) + path + (("?" + urllib.parse.urlencode({k: v for k, v in params.items() if v not in (None, "")})) if params else "")
     req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "modeldepot/1.0",
                                                **({"Authorization": f"Bearer {token}"} if token else {})})
     try:
@@ -203,25 +213,26 @@ def _civitai_get(path: str, params: dict | None, token: str):
 
 
 def civitai_search(*, q: str = "", model_type: str = "", sort: str = "Highest Rated", nsfw: bool = False, limit: int = 30,
-                   token: str = "") -> list[dict]:
+                   token: str = "", site: str | None = None) -> list[dict]:
+    base = civitai_base(site)
     body = _civitai_get("/api/v1/models", {"query": q, "types": model_type, "sort": sort, "nsfw": "true" if nsfw else "false",
-                                           "limit": min(limit, 100)}, token)
+                                           "limit": min(limit, 100)}, token, base)
     out = []
     for item in (body.get("items") or []) if isinstance(body, dict) else []:
         versions = item.get("modelVersions") or []
         v = versions[0] if versions else {}
-        out.append({"source": "civitai", "type": "model", "id": str(v.get("id") or item.get("id")), "name": item.get("name", ""),
+        out.append({"source": "civitai", "site": site or "civitai.com", "type": "model", "id": str(v.get("id") or item.get("id")), "name": item.get("name", ""),
                     "author": (item.get("creator") or {}).get("username", ""), "civitai_type": item.get("type", ""),
                     "downloads": (item.get("stats") or {}).get("downloadCount", 0) or 0,
                     "likes": (item.get("stats") or {}).get("thumbsUpCount", 0) or 0, "nsfw": bool(item.get("nsfw")),
                     "version": v.get("name", ""), "base_model": v.get("baseModel", ""),
                     "size": sum(int((f.get("sizeKB") or 0) * 1024) for f in v.get("files") or []),
-                    "url": f"{CIVITAI_BASE}/models/{item.get('id')}"})
+                    "url": f"{base}/models/{item.get('id')}"})
     return out
 
 
-def civitai_describe(*, version_id: int, token: str = "") -> dict:
-    body = _civitai_get(f"/api/v1/model-versions/{int(version_id)}", None, token)
+def civitai_describe(*, version_id: int, token: str = "", site: str | None = None) -> dict:
+    body = _civitai_get(f"/api/v1/model-versions/{int(version_id)}", None, token, civitai_base(site))
     files = [{"path": f.get("name", ""), "size": int((f.get("sizeKB") or 0) * 1024), "type": f.get("type", ""),
               "format": (f.get("metadata") or {}).get("format", "")} for f in body.get("files") or []]
     opts = [_opt(f"file:{f['path']}", f["path"], [f], f"{f['type']} {f['format']}".strip(), file_type=f["type"], file_format=f["format"])
@@ -231,7 +242,7 @@ def civitai_describe(*, version_id: int, token: str = "") -> dict:
     use = body.get("usageControl")
     blocked = (f"The creator of this version has not allowed downloads: Civitai lists its use as '{use}' (on Civitai only). "
                "Civitai will most likely refuse the download.") if use and use != "Download" else ""
-    return {"source": "civitai", "type": "model", "id": str(version_id), "revision": str(version_id), "commit": str(version_id),
+    return {"source": "civitai", "site": site or "civitai.com", "type": "model", "id": str(version_id), "revision": str(version_id), "commit": str(version_id),
             "download_blocked": blocked,
             "gated": False, "license": None, "name": (body.get("model") or {}).get("name", ""),
             "groups": [{"key": "files", "title": "Files", "exclusive": False, "options": opts}] if len(opts) > 1 else [],

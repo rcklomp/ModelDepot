@@ -7,7 +7,7 @@ const CIV_TYPES = [['', 'Any type'], ['Checkpoint', 'Checkpoint'], ['LORA', 'LoR
 const FORMATS = [['', 'Any format'], ['gguf', 'GGUF'], ['safetensors', 'safetensors'], ['mlx', 'MLX']];
 
 // Kept while you move between pages, so coming back from the Queue does not lose the search.
-const memo = { src: 'hf', type: 'model', q: '', sort: 'downloads', fmt: '', cq: '', csort: 'Highest Rated', ctype: '', nsfw: false, results: null, err: null, sel: null, version: 'main' };
+const memo = { src: 'hf', site: '', type: 'model', q: '', sort: 'downloads', fmt: '', cq: '', csort: 'Highest Rated', ctype: '', nsfw: false, results: null, err: null, sel: null, version: 'main' };
 
 /** "https://huggingface.co/datasets/org/name/tree/dev", "datasets/org/name" or "org/name" -> {id, type, rev} */
 export function parseRepo(text) {
@@ -42,8 +42,8 @@ export default async function download(page, route) {
   if (q.id) {
     const p = q.src === 'civitai' ? { id: q.id, type: 'model' } : parseRepo(q.id);
     if (p && !p.error) {
-      Object.assign(memo, { src: q.src === 'civitai' ? 'civitai' : 'hf', type: q.type === 'dataset' || p.type === 'dataset' ? 'dataset' : 'model', version: p.rev || 'main' });
-      memo.sel = { source: memo.src, type: memo.type, id: p.id };
+      Object.assign(memo, { src: q.src === 'civitai' ? 'civitai' : 'hf', site: q.src === 'civitai' && q.site === 'civitai.red' ? 'civitai.red' : '', type: q.type === 'dataset' || p.type === 'dataset' ? 'dataset' : 'model', version: p.rev || 'main' });
+      memo.sel = { source: memo.src, site: memo.src === 'civitai' ? memo.site : '', type: memo.type, id: p.id };
     }
   }
   let alive = true, searchTicket = 0, pickTicket = 0, settings = null;
@@ -60,7 +60,7 @@ export default async function download(page, route) {
   // ---------------------------------------------------------------- controls
   function drawControls() {
     const civ = memo.src === 'civitai';
-    const search = h('input', { type: 'search', id: 'dl-q', placeholder: civ ? 'Search Civitai' : memo.type === 'dataset' ? 'Search datasets on Hugging Face' : 'Search models on Hugging Face',
+    const search = h('input', { type: 'search', id: 'dl-q', placeholder: civ ? (memo.site ? 'Search Civitai.red' : 'Search Civitai') : memo.type === 'dataset' ? 'Search datasets on Hugging Face' : 'Search models on Hugging Face',
       'aria-label': 'Search', value: civ ? memo.cq : memo.q, spellcheck: 'false', autocomplete: 'off' });
     const sel = (opts, val, label) => { const s = h('select', { 'aria-label': label }, opts.map(([v, t]) => h('option', { value: v, selected: v === val }, t))); return s; };
     const sort = sel(civ ? CIV_SORTS : HF_SORTS, civ ? memo.csort : memo.sort, 'Sort by');
@@ -86,7 +86,7 @@ export default async function download(page, route) {
     } }, h('label', { for: 'dl-paste' }, 'or paste a repository id / Hugging Face URL'), paste, h('button', { class: 'btn', type: 'submit' }, 'Open'), pasteErr);
     controls.replaceChildren(
       h('div', { class: 'row gap wrap' },
-        seg([['hf', 'Hugging Face'], ['civitai', 'Civitai']], memo.src, (v) => { memo.src = v; memo.sel = null; memo.results = null; memo.err = null; drawControls(); drawList(); drawPick(); runSearch(); controls.querySelector(`[data-v="${v}"]`).focus(); }, 'Source'),
+        seg([['hf', 'Hugging Face'], ['civitai', 'Civitai'], ['civitai.red', 'Civitai.red']], memo.src === 'hf' ? 'hf' : memo.site === 'civitai.red' ? 'civitai.red' : 'civitai', (v) => { memo.src = v === 'hf' ? 'hf' : 'civitai'; memo.site = v === 'civitai.red' ? 'civitai.red' : ''; memo.sel = null; memo.results = null; memo.err = null; drawControls(); drawList(); drawPick(); runSearch(); controls.querySelector(`[data-v="${v}"]`).focus(); }, 'Source'),
         civ ? null : seg([['model', 'Models'], ['dataset', 'Datasets']], memo.type, (v) => { memo.type = v; memo.sel = null; memo.results = null; drawControls(); drawList(); drawPick(); runSearch(); controls.querySelector(`[data-v="${v}"]`).focus(); }, 'What to look for')),
       ...[form, pasteForm].filter(Boolean));
     drawBanner();
@@ -103,7 +103,7 @@ export default async function download(page, route) {
     list.replaceChildren(loading('Searching…'));
     const civ = memo.src === 'civitai';
     try {
-      const r = await api('/search?' + qs(civ ? { source: 'civitai', q: memo.cq, sort: memo.csort, filter: memo.ctype, nsfw: memo.nsfw, limit: 30 }
+      const r = await api('/search?' + qs(civ ? { source: 'civitai', site: memo.site, q: memo.cq, sort: memo.csort, filter: memo.ctype, nsfw: memo.nsfw, limit: 30 }
         : { source: 'hf', type: memo.type, q: memo.q, sort: memo.sort, filter: memo.type === 'model' ? memo.fmt : '', limit: 30 }));
       if (my !== searchTicket) return;
       memo.results = r.results;
@@ -123,7 +123,7 @@ export default async function download(page, route) {
     if (!memo.results) { list.append(loading('Searching…')); return; }
     if (!memo.results.length) { list.append(empty('Nothing found', 'Try fewer words, another format, or paste the repository address above.')); return; }
     list.append(h('ul', { class: 'results' }, memo.results.map((r) => h('li', null, h('button', { type: 'button', class: 'res', 'aria-current': isSel(r) ? 'true' : null, onclick: () => {
-      memo.sel = { source: r.source, type: r.type, id: r.id };
+      memo.sel = { source: r.source, site: r.site || '', type: r.type, id: r.id };
       memo.version = 'main';
       drawList(); loadPicker();
     } },
@@ -147,7 +147,7 @@ export default async function download(page, route) {
     grid.classList.add('has-picker');
     pick.replaceChildren(backBtn(), loading('Reading the file list…'));
     try {
-      const [d] = await Promise.all([api('/upstream/files?' + qs({ source: s.source, type: s.type, id: s.id, revision: s.source === 'hf' ? memo.version : '' })),
+      const [d] = await Promise.all([api('/upstream/files?' + qs({ source: s.source, site: s.source === 'civitai' ? s.site || '' : '', type: s.type, id: s.id, revision: s.source === 'hf' ? memo.version : '' })),
         refreshStatus({ quiet: true }).catch(() => {})]);
       if (my !== pickTicket || !alive) return;
       const p = buildPicker(d, { version: memo.version, hfTokenSet: !!(state.status && state.status.hf_token_set),

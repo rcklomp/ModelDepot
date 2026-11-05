@@ -259,7 +259,23 @@ def test_the_api_key_is_not_passed_on_to_the_host_a_redirect_points_at(servers, 
 def test_only_civitai_hosts_count_as_civitai():
     ok = civitai_source._is_civitai_host
     assert ok("civitai.com") and ok("www.civitai.com") and ok("CIVITAI.COM")
-    assert not ok("civitai.com.evil.example") and not ok("notcivitai.com") and not ok("") and not ok(None)
+    assert ok("civitai.red") and ok("www.civitai.red")
+    assert not ok("civitai.com.evil.example") and not ok("civitai.red.evil.example") and not ok("notcivitai.com") and not ok("") and not ok(None)
+
+
+def test_the_api_key_stays_when_a_redirect_goes_from_one_civitai_site_to_the_other(servers, tmp_path: Path, monkeypatch):
+    other_site = servers(lambda path, headers: (200, {}, b"bytes"))
+    start = servers(lambda path, headers: (302, {"Location": other_site.url.replace("127.0.0.1", "localhost") + "/api/download/models/1"}, b""))
+    monkeypatch.setattr(civitai_source, "_is_civitai_host", lambda host: host in ("127.0.0.1", "localhost"))   # both stand in for a Civitai site
+
+    civitai_source._download_following_redirects(start.url + "/api/download/models/1", tmp_path / "f", token="SECRET-KEY")
+
+    assert other_site.seen[0]["authorization"] == "Bearer SECRET-KEY"
+
+
+def test_the_source_url_names_the_site_the_model_came_from():
+    assert civitai_source.civitai_source_url(7, 9) == "https://civitai.com/models/7?modelVersionId=9"
+    assert civitai_source.civitai_source_url(7, 9, "https://civitai.red") == "https://civitai.red/models/7?modelVersionId=9"
 
 
 def test_a_refused_download_is_explained_too(servers, tmp_path: Path):
@@ -298,3 +314,26 @@ def test_a_401_because_a_login_is_needed_points_at_the_key(servers, tmp_path: Pa
     text = _download_refused_with(servers, tmp_path, "The creator of this asset requires you to be logged in to download it")
     assert "requires you to be logged in" in text and "API key" in text
     assert ".." not in text
+
+
+def test_a_failed_download_names_the_host_and_never_prints_the_api_key(servers, tmp_path: Path):
+    def api(path, headers):
+        if path.startswith("/api/v1/model-versions/"):
+            meta = _fake_metadata(5, [{"name": "l.zip", "type": "Model", "format": "Other", "sizeKB": 1, "hashes": {}}])   # no downloadUrl: the fallback URL carries ?token=
+            return 200, {"Content-Type": "application/json"}, json.dumps(meta).encode()
+        return 500, {}, b"{}"
+    srv = servers(api)
+    with pytest.raises(civitai_source.CivitaiSourceError) as e:
+        civitai_source.fetch(5, tmp_path / "s", token="SECRET-KEY", api_base=srv.url)
+    assert "127.0.0.1" in str(e.value) and "SECRET-KEY" not in str(e.value)
+
+
+def test_a_connection_failure_does_not_print_a_download_url_with_the_key_in_it(servers, tmp_path: Path):
+    def api(path, headers):
+        meta = _fake_metadata(5, [{"name": "l.zip", "type": "Model", "format": "Other", "sizeKB": 1, "hashes": {},
+                                   "downloadUrl": "http://127.0.0.1:1/api/download/models/5?token=SECRET-KEY"}])      # nothing listens on port 1
+        return 200, {"Content-Type": "application/json"}, json.dumps(meta).encode()
+    srv = servers(api)
+    with pytest.raises(civitai_source.CivitaiSourceError) as e:
+        civitai_source.fetch(5, tmp_path / "s", token="t", api_base=srv.url)
+    assert "127.0.0.1" in str(e.value) and "SECRET-KEY" not in str(e.value)

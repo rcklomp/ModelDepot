@@ -131,11 +131,10 @@ def fetch(version_id: int, staging_dir: Path, *, token: str,
         try:
             _download_following_redirects(download_url, local_path, token=token)
         except urllib.error.HTTPError as exc:
-            raise CivitaiSourceError(f"could not download {name}: {_http_error_text(exc.code, _civitai_says(exc))}") from exc
+            raise CivitaiSourceError(f"could not download {name} from {_host_of(download_url)}: {_http_error_text(exc.code, _civitai_says(exc))}") from exc
         except Exception as exc:
-            raise CivitaiSourceError(
-                f"could not download {name} from {download_url}: {exc}"
-            ) from exc
+            # the host only: a fallback download URL carries the API key as ?token=
+            raise CivitaiSourceError(f"could not download {name} from {_host_of(download_url)}: {exc}") from exc
 
         staged.append(CivitaiFile(
             name=name,
@@ -214,11 +213,15 @@ def to_staged_snapshot(snap: CivitaiSnapshot) -> "StagedSnapshot":
     )
 
 
-def civitai_source_url(model_id: int, version_id: int) -> str:
-    return f"https://civitai.com/models/{model_id}?modelVersionId={version_id}"
+def civitai_source_url(model_id: int, version_id: int, base: str = API_BASE) -> str:
+    return f"{base}/models/{model_id}?modelVersionId={version_id}"
 
 
 # ---- internals -------------------------------------------------------
+
+def _host_of(url: str) -> str:
+    return urllib.parse.urlparse(url).hostname or "the server"
+
 
 def _civitai_says(exc: urllib.error.HTTPError) -> str:
     """The message Civitai puts in the body of an error answer, for example 'The creator of this asset has disabled downloads on this file'."""
@@ -266,17 +269,18 @@ def _version_download_url(version_id: int, api_base: str,
 
 
 def _is_civitai_host(host: str | None) -> bool:
+    """civitai.com and civitai.red are the same service (same accounts, same version ids); nothing else is."""
     host = (host or "").lower()
-    return host == "civitai.com" or host.endswith(".civitai.com")
+    return any(host == d or host.endswith("." + d) for d in ("civitai.com", "civitai.red"))
 
 
 class _DropAuthOnOtherHost(urllib.request.HTTPRedirectHandler):
     """urllib copies EVERY request header to the redirect target, the Authorization header (the API key) included, whatever host that is.
-    A signed CDN URL carries its own credentials and refuses a second one, so the header is dropped as soon as the host changes."""
+    A signed CDN URL carries its own credentials and refuses a second one, so the header is dropped as soon as the target is not Civitai."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         new = super().redirect_request(req, fp, code, msg, headers, newurl)
-        if new is not None and urllib.parse.urlparse(newurl).hostname != urllib.parse.urlparse(req.full_url).hostname:
+        if new is not None and not _is_civitai_host(urllib.parse.urlparse(newurl).hostname):
             new.remove_header("Authorization")
         return new
 
@@ -285,8 +289,7 @@ def _download_following_redirects(url: str, dest: Path, *, token: str,
                                   chunk: int = 1 << 20) -> None:
     """Download `url` to `dest`, following Civitai's 302 to the CDN.
 
-    The API key goes to civitai.com only (the URL also carries it as ?token=); it is not passed on to the CDN host
-    the redirect points at.
+    The API key goes to Civitai's own hosts only; it is not passed on to the CDN host the redirect points at.
     """
     parsed = urllib.parse.urlparse(url)
 

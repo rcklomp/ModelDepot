@@ -18,7 +18,7 @@ hf download Qwen/Qwen3-0.6B
 
 ## What you get
 
-- **A browser GUI** on the same port: browse the library, read a model's README and files, search Hugging Face and Civitai, pick exactly the quant or files you want (with sizes),
+- **A browser GUI** on the same port: browse the library, read a model's README and files, search Hugging Face, Civitai and Civitai.red, pick exactly the quant or files you want (with sizes),
   watch downloads with progress, pause and resume, see and free disk space, and copy ready-made connection lines for any machine.
 - **A download queue that is safe for big files:** one at a time, optional night-time window, resumes after a drop or a restart, refuses what will not fit, checks every file's sha256.
 - **"Wanted":** when a machine asks for a model the library lacks, it shows up with a one-click Download.
@@ -45,7 +45,7 @@ pytest                                   # unit, contract, real-client compatibi
 MIRROR_ROOT=./data uvicorn server.main:app --reload
 ```
 
-Command line (inside the container: `docker exec modeldepot repo ...`): `repo ingest-hf <id> [--type dataset] [--allow GLOB]`, `ingest-civitai`, `ingest-local <id> <folder>` (copies; `--move` moves instead), `list`, `verify`, `gc`.
+Command line (inside the container: `docker exec modeldepot repo ...`): `repo ingest-hf <id> [--type dataset] [--allow GLOB]`, `ingest-civitai [--site civitai.red]`, `ingest-local <id> <folder>` (copies; `--move` moves instead), `list`, `verify`, `gc`.
 
 ## Not supported
 

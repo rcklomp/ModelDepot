@@ -57,7 +57,7 @@ export function buildPicker(d, ctx) {
   const needToken = civ ? !ctx.civitaiTokenSet : d.gated && !ctx.hfTokenSet;
   const head = h('div', { class: 'pk-head' },
     h('div', { class: 'row gap wrap' }, h('h2', { class: 'pk-id' }, civ ? d.name || 'Civitai version ' + d.id : d.id),
-      badge(civ ? 'Civitai' : d.type, civ ? 'b-civitai' : 'b-' + d.type), d.license ? badge(d.license, 'b-lic') : null,
+      badge(civ ? (d.site === 'civitai.red' ? 'Civitai.red' : 'Civitai') : d.type, civ ? 'b-civitai' : 'b-' + d.type), d.license ? badge(d.license, 'b-lic') : null,
       d.gated ? h('span', { class: 'badge b-warn' }, icon('lock', 12), 'Gated') : null,
       d.in_library ? h('a', { class: 'badge b-ok', href: `#/repo/${d.type}/${d.id}` }, 'Already in library') : null),
     h('p', { class: 'muted' }, `${plural(d.file_count, 'file')} · ${bytes(d.total_size)} in the whole repository`, d.commit && !civ ? ` · commit ${d.commit.slice(0, 8)}` : ''),
@@ -168,7 +168,7 @@ export function buildPicker(d, ctx) {
   async function submit() {
     const sel = selection();
     const all = !P.custom && P.quick === 'all';
-    const body = civ ? { source: 'civitai', id: d.id, type: 'model', revision: d.revision || d.id, files: null, total_bytes: refresh.total, file_count: sel.size }
+    const body = civ ? { source: 'civitai', site: d.site === 'civitai.red' ? 'civitai.red' : '', id: d.id, type: 'model', revision: d.revision || d.id, files: null, total_bytes: refresh.total, file_count: sel.size }
       : { source: 'hf', id: d.id, type: d.type, revision: ctx.version || 'main', files: all ? null : [...sel], total_bytes: refresh.total, file_count: sel.size };
     if (civ) { const f = civitaiFilter(sel); body.file_type = f.file_type || null; body.file_format = f.file_format || null; }
     submitting = true; errMsg.hidden = true; refresh();

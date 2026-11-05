@@ -155,11 +155,14 @@ class JobManager:
                 raise ValueError("type must be model or dataset")
         elif not sid.isdigit():
             raise ValueError("a Civitai download needs the numeric version id")
+        site = (spec.get("site") or "") if source == "civitai" else ""
+        if site not in ("", "civitai.com", "civitai.red"):
+            raise ValueError("site must be civitai.com or civitai.red")
         files = spec.get("files")
         clean = {"source": source, "id": sid, "type": spec.get("type", "model") if source == "hf" else "model",
                  "revision": str(spec.get("revision") or "main"),
                  "patterns": patterns_for([str(f) for f in files]) if files else None,
-                 "file_type": spec.get("file_type"), "file_format": spec.get("file_format"),
+                 "site": site, "file_type": spec.get("file_type"), "file_format": spec.get("file_format"),
                  "allow_incomplete_shards": bool(spec.get("allow_incomplete_shards")),
                  "total_bytes": int(spec.get("total_bytes") or 0), "file_count": int(spec.get("file_count") or 0)}
         with self._lock:
@@ -174,7 +177,7 @@ class JobManager:
             if free + staged < need + MARGIN_BYTES:
                 gib = lambda n: f"{n / 2**30:.1f} GiB"
                 raise ValueError(f"not enough free space: this needs about {gib(need)} and the store's disk has {gib(free + staged)} available")
-        label = sid if source == "hf" else f"civitai {sid}"
+        label = sid if source == "hf" else f"{site or 'civitai'} {sid}"
         job = Job(id=uuid.uuid4().hex[:12], kind="download", label=label, spec=clean, bytes_total=need, files_total=clean["file_count"])
         with self._lock:
             self._jobs[job.id] = job
