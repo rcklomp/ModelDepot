@@ -7,6 +7,9 @@ exercised with real on-disk files.
 from __future__ import annotations
 
 import hashlib
+import http.server
+import json
+import threading
 from pathlib import Path
 
 import pytest
@@ -145,3 +148,128 @@ def test_full_civitai_ingest_publishes_and_serves_via_resolve(
     assert resolved.digest == sha  # content-addressed by the real sha256
     with repo.open_blob(resolved.digest) as f:
         assert f.read() == payload
+
+
+# ---- the real HTTP code, against local servers (the tests above stub it out, which hid two defects) ----
+
+class _Server:
+    """A tiny HTTP server on 127.0.0.1 that records the headers of every request and answers with `handler(path, headers)`."""
+
+    def __init__(self, handler):
+        self.seen: list[dict] = []
+        outer = self
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                outer.seen.append({"path": self.path, **{k.lower(): v for k, v in self.headers.items()}})
+                code, headers, body = handler(self.path, self.headers)
+                self.send_response(code)
+                for k, v in headers.items():
+                    self.send_header(k, v)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+
+        self.httpd = http.server.HTTPServer(("127.0.0.1", 0), H)
+        self.port = self.httpd.server_address[1]
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    @property
+    def url(self) -> str:
+        return f"http://127.0.0.1:{self.port}"
+
+    def close(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+@pytest.fixture
+def servers():
+    made: list[_Server] = []
+
+    def make(handler):
+        srv = _Server(handler)
+        made.append(srv)
+        return srv
+
+    yield make
+    for srv in made:
+        srv.close()
+
+
+def _cloudflare_like(body: bytes):
+    """Answers 403 'error 1010' to Python's default User-Agent, the way Civitai's firewall does, and `body` to everyone else."""
+    def handler(path, headers):
+        if (headers.get("User-Agent") or "").startswith("Python-urllib"):
+            return 403, {"Content-Type": "application/json"}, b'{"title":"Error 1010: Access denied"}'
+        return 200, {"Content-Type": "application/json"}, body
+    return handler
+
+
+def test_the_metadata_request_names_itself_so_civitais_firewall_lets_it_through(servers):
+    srv = servers(_cloudflare_like(json.dumps({"modelId": 1}).encode()))
+    assert civitai_source._get_json(srv.url + "/api/v1/model-versions/3166814", token="t") == {"modelId": 1}
+    assert srv.seen[0]["user-agent"] == civitai_source.USER_AGENT
+
+
+def test_a_whole_fetch_works_against_a_server_that_refuses_the_default_user_agent(servers, tmp_path: Path):
+    payload = b"lora weights"
+    cdn = servers(_cloudflare_like(payload))
+
+    def api(path, headers):
+        if (headers.get("User-Agent") or "").startswith("Python-urllib"):
+            return 403, {}, b"{}"
+        if path.startswith("/api/v1/model-versions/"):
+            meta = _fake_metadata(5, [{"name": "l.safetensors", "type": "Model", "format": "SafeTensor", "sizeKB": 1,
+                                       "downloadUrl": f"http://{headers['Host']}/api/download/models/5",
+                                       "hashes": {"SHA256": hashlib.sha256(payload).hexdigest()}}])
+            return 200, {"Content-Type": "application/json"}, json.dumps(meta).encode()
+        return 302, {"Location": cdn.url.replace("127.0.0.1", "localhost") + "/file"}, b""
+
+    srv = servers(api)
+    snap = civitai_source.fetch(5, tmp_path / "s", token="t", api_base=srv.url)
+    assert snap.files[0].local_path.read_bytes() == payload
+
+
+def test_a_403_from_civitai_is_explained(servers, tmp_path: Path):
+    srv = servers(lambda path, headers: (403, {}, b"{}"))
+    with pytest.raises(civitai_source.CivitaiSourceError) as e:
+        civitai_source.fetch(5, tmp_path / "s", token="t", api_base=srv.url)
+    assert "HTTP 403" in str(e.value) and "firewall" in str(e.value)
+
+
+def test_the_api_key_is_not_passed_on_to_the_host_a_redirect_points_at(servers, tmp_path: Path, monkeypatch):
+    """urllib copies the Authorization header to a redirect target; the key must stay with civitai.com."""
+    cdn = servers(lambda path, headers: (200, {}, b"bytes"))
+    start = servers(lambda path, headers: (302, {"Location": cdn.url.replace("127.0.0.1", "localhost") + "/signed"}, b""))
+    monkeypatch.setattr(civitai_source, "_is_civitai_host", lambda host: host == "127.0.0.1")   # the first server stands in for civitai.com
+
+    dest = tmp_path / "f"
+    civitai_source._download_following_redirects(start.url + "/api/download/models/1", dest, token="SECRET-KEY")
+
+    assert dest.read_bytes() == b"bytes"
+    assert start.seen[0]["authorization"] == "Bearer SECRET-KEY"      # civitai.com still gets it
+    assert "authorization" not in cdn.seen[0]                         # the CDN does not
+    assert cdn.seen[0]["user-agent"] == civitai_source.USER_AGENT
+
+
+def test_only_civitai_hosts_count_as_civitai():
+    ok = civitai_source._is_civitai_host
+    assert ok("civitai.com") and ok("www.civitai.com") and ok("CIVITAI.COM")
+    assert not ok("civitai.com.evil.example") and not ok("notcivitai.com") and not ok("") and not ok(None)
+
+
+def test_a_refused_download_is_explained_too(servers, tmp_path: Path):
+    def api(path, headers):
+        if path.startswith("/api/v1/model-versions/"):
+            meta = _fake_metadata(5, [{"name": "l.safetensors", "type": "Model", "format": "SafeTensor", "sizeKB": 1,
+                                       "downloadUrl": f"http://{headers['Host']}/api/download/models/5", "hashes": {}}])
+            return 200, {"Content-Type": "application/json"}, json.dumps(meta).encode()
+        return 401, {}, b"{}"
+    srv = servers(api)
+    with pytest.raises(civitai_source.CivitaiSourceError) as e:
+        civitai_source.fetch(5, tmp_path / "s", token="t", api_base=srv.url)
+    assert "HTTP 401" in str(e.value) and "API key" in str(e.value)

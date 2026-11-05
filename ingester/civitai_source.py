@@ -27,11 +27,16 @@ Design:
 from __future__ import annotations
 
 import hashlib
+import urllib.error
 import urllib.parse
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
 API_BASE = "https://civitai.com"
+# Every request must say who is asking. Civitai sits behind Cloudflare, which answers Python's default
+# User-Agent ("Python-urllib/3.x") with 403 "error 1010: Access denied", also for a perfectly valid API key.
+USER_AGENT = "modeldepot-ingester/1.0"
 
 
 @dataclass(frozen=True)
@@ -79,12 +84,12 @@ def fetch(version_id: int, staging_dir: Path, *, token: str,
     if not token:
         raise CivitaiSourceError("a Civitai API token is required (CIVITAI_API_KEY)")
 
-    import urllib.request
-
     # 1. Fetch version metadata.
     meta_url = f"{api_base}/api/v1/model-versions/{version_id}"
     try:
         meta = _get_json(meta_url, token=token)
+    except urllib.error.HTTPError as exc:
+        raise CivitaiSourceError(f"could not fetch version {version_id}: {_http_error_text(exc.code)}") from exc
     except Exception as exc:
         raise CivitaiSourceError(f"could not fetch version {version_id}: {exc}") from exc
 
@@ -124,6 +129,8 @@ def fetch(version_id: int, staging_dir: Path, *, token: str,
         local_path.parent.mkdir(parents=True, exist_ok=True)
         try:
             _download_following_redirects(download_url, local_path, token=token)
+        except urllib.error.HTTPError as exc:
+            raise CivitaiSourceError(f"could not download {name}: {_http_error_text(exc.code)}") from exc
         except Exception as exc:
             raise CivitaiSourceError(
                 f"could not download {name} from {download_url}: {exc}"
@@ -212,11 +219,22 @@ def civitai_source_url(model_id: int, version_id: int) -> str:
 
 # ---- internals -------------------------------------------------------
 
+def _http_error_text(code: int) -> str:
+    if code == 401:
+        return "HTTP 401: Civitai did not accept the API key (check it under Settings)"
+    if code == 403:
+        return "HTTP 403: Civitai refused the request (its firewall, or this version needs permission the key does not have)"
+    if code == 404:
+        return "HTTP 404: Civitai has no such model version"
+    return f"HTTP {code}"
+
+
 def _get_json(url: str, *, token: str) -> dict:
     import json
     req = urllib.request.Request(url, headers={
         "Authorization": f"Bearer {token}",
         "Accept": "application/json",
+        "User-Agent": USER_AGENT,
     })
     with urllib.request.urlopen(req, timeout=30) as resp:
         return json.loads(resp.read().decode())
@@ -233,26 +251,38 @@ def _version_download_url(version_id: int, api_base: str,
     return f"{api_base}/api/download/models/{version_id}?{urllib.parse.urlencode(params)}"
 
 
+def _is_civitai_host(host: str | None) -> bool:
+    host = (host or "").lower()
+    return host == "civitai.com" or host.endswith(".civitai.com")
+
+
+class _DropAuthOnOtherHost(urllib.request.HTTPRedirectHandler):
+    """urllib copies EVERY request header to the redirect target, the Authorization header (the API key) included, whatever host that is.
+    A signed CDN URL carries its own credentials and refuses a second one, so the header is dropped as soon as the host changes."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and urllib.parse.urlparse(newurl).hostname != urllib.parse.urlparse(req.full_url).hostname:
+            new.remove_header("Authorization")
+        return new
+
+
 def _download_following_redirects(url: str, dest: Path, *, token: str,
                                   chunk: int = 1 << 20) -> None:
     """Download `url` to `dest`, following Civitai's 302 to the CDN.
 
-    The Authorization header is sent only to civitai.com; on redirect to the CDN
-    host it's stripped (CDN URLs are pre-signed and reject extra auth).
+    The API key goes to civitai.com only (the URL also carries it as ?token=); it is not passed on to the CDN host
+    the redirect points at.
     """
-    import urllib.request
     parsed = urllib.parse.urlparse(url)
-    is_civitai = parsed.hostname and "civitai.com" in parsed.hostname
 
-    headers = {"User-Agent": "modeldepot-ingester/1.0"}
-    if is_civitai:
+    headers = {"User-Agent": USER_AGENT}
+    if _is_civitai_host(parsed.hostname):
         headers["Authorization"] = f"Bearer {token}"
 
     req = urllib.request.Request(url, headers=headers)
-    # urllib follows redirects by default; on cross-host redirect it drops
-    # headers we didn't set on the redirect Request, but to be safe we rely on
-    # the CDN's signed URL and don't forward auth off civitai.com.
-    with urllib.request.urlopen(req, timeout=120) as resp, open(dest, "wb") as out:
+    opener = urllib.request.build_opener(_DropAuthOnOtherHost)
+    with opener.open(req, timeout=120) as resp, open(dest, "wb") as out:
         while True:
             buf = resp.read(chunk)
             if not buf:
