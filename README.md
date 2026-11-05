@@ -21,6 +21,7 @@ hf download Qwen/Qwen3-0.6B
 - **A browser GUI** on the same port: browse the library, read a model's README and files, search Hugging Face, Civitai and Civitai.red, pick exactly the quant or files you want (with sizes),
   watch downloads with progress, pause and resume, see and free disk space, and copy ready-made connection lines for any machine.
 - **A download queue that is safe for big files:** one at a time, optional night-time window, resumes after a drop or a restart, refuses what will not fit, checks every file's sha256.
+- **Civitai models come with their information:** next to the model file ModelDepot stores a model card (`README.md`: type, base model, trigger words, creator, usage rights, shown on the repository page), Civitai's own metadata (`<name>.civitai.info`) and a small preview image (`<name>.preview.jpeg`). `hf download civitai/<name>` brings them all. Models downloaded before version 0.4.0 get them when you download the same version again.
 - **"Wanted":** when a machine asks for a model the library lacks, it shows up with a one-click Download.
 - **Models and datasets**, including the legacy short names (`gpt2`, `squad`). Tested with the real `huggingface_hub`, `hf download --repo-type dataset` and `datasets.load_dataset`.
 - **Publish your own:** push your fine-tunes and datasets with the normal tools (`hf upload`, `HfApi.upload_folder`, `HF_TOKEN=<admin token>`) or drag a folder into the GUI's Upload page. Each upload is one new revision; old revisions keep serving their bytes.

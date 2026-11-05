@@ -129,6 +129,7 @@ A model that is not in the library gives a 404 and shows up in the GUI's **Wante
 - Pause keeps the partial files; Resume (or a restart of the container) continues where it stopped. Remove discards the partial download.
 - A download is refused up front when the volume cannot hold it.
 - **A single file over 50 GB works.** The Hugging Face client itself refuses to start one without Xet ("The file is too large to be downloaded using the regular download method ... Install `hf_xet`"); this application does not use Xet, so it lifts that limit and downloads by plain HTTP with resume. Do not install `hf_xet` in the image to get around the message: it is removed on purpose. If a repo failed with that message before 2026-11-05, update the image (section 5) and press Retry: the files that had arrived are kept.
+- A Civitai version is stored with what Civitai publishes about it: `README.md` (the model card), `<name>.civitai.info` (Civitai's metadata as JSON; the daily download counters are left out, so the same version always stores the same files) and `<name>.preview.jpeg` (the first image of the version, 450 px wide). Each is optional: if Civitai does not answer for one of them, the model is still stored. Downloading a version again that was stored by an older ModelDepot adds them as a new revision and keeps the old one.
 - Every file is checked against Hugging Face's sha256 where one is published, then stored by its own sha256 (identical files are stored once).
 
 ## 5. Updating, backing up, TLS

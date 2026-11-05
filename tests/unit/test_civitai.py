@@ -142,7 +142,8 @@ def test_full_civitai_ingest_publishes_and_serves_via_resolve(
     # client or ComfyUI would use.
     rid = staged.repo_id
     files = repo.list_files(rid, "main")
-    assert [f.path for f in files] == ["ckpt.safetensors"]
+    # the model file, plus what ModelDepot adds: the model card and Civitai's metadata (no preview: this version lists no images)
+    assert sorted(f.path for f in files) == ["README.md", "ckpt.civitai.info", "ckpt.safetensors"]
 
     resolved = repo.get_file(rid, "main", "ckpt.safetensors")
     assert resolved.digest == sha  # content-addressed by the real sha256

@@ -28,11 +28,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import urllib.error
 import urllib.parse
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+
+log = logging.getLogger(__name__)
 
 API_BASE = "https://civitai.com"
 # Every request must say who is asking. Civitai sits behind Cloudflare, which answers Python's default
@@ -65,6 +68,8 @@ class CivitaiSnapshot:
     license_name: str | None
     staging_dir: Path
     files: list[CivitaiFile]
+    # what ModelDepot adds to the model files (model card, Civitai's metadata, preview image): see civitai_card.py
+    extra_files: list[CivitaiFile] = field(default_factory=list)
 
 
 class CivitaiSourceError(Exception):
@@ -146,6 +151,8 @@ def fetch(version_id: int, staging_dir: Path, *, token: str,
             local_path=local_path,
         ))
 
+    extras = _build_extras(meta, model_id, version_id, staged, staging_dir, token=token, api_base=api_base)
+
     return CivitaiSnapshot(
         model_id=model_id,
         model_name=model.get("name", f"civitai-{model_id}"),
@@ -155,7 +162,80 @@ def fetch(version_id: int, staging_dir: Path, *, token: str,
         license_name=_license_for_base(meta.get("baseModel")),
         staging_dir=staging_dir,
         files=staged,
+        extra_files=extras,
     )
+
+
+_PREVIEW_MAX = 8 * 1024 * 1024
+_IMAGE_TYPES = {"image/jpeg": ".jpeg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif", "image/avif": ".avif"}
+
+
+def _fetch_preview(url: str | None) -> tuple[bytes, str] | None:
+    """The preview image and its file extension, or None. Only Civitai's own hosts, at most 8 MB; no API key is sent."""
+    if not url:
+        return None
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in ("http", "https") or not _is_civitai_host(parsed.hostname):
+        return None
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        ext = _IMAGE_TYPES.get((resp.headers.get("Content-Type") or "").split(";")[0].strip().lower())
+        data = resp.read(_PREVIEW_MAX + 1)
+    if not ext or not data or len(data) > _PREVIEW_MAX:
+        return None
+    return data, ext
+
+
+def _build_extras(meta: dict, model_id: int, version_id: int, files: list[CivitaiFile], staging_dir: Path, *,
+                  token: str, api_base: str) -> list[CivitaiFile]:
+    """The model card, Civitai's metadata and the preview image for a version. Every part is optional: a failure here is logged
+    and leaves the model files alone, it never fails the download."""
+    from . import civitai_card as card
+
+    extras: list[CivitaiFile] = []
+    taken = {f.name for f in files}
+
+    def add(name: str, data: bytes, fmt: str) -> None:
+        if name in taken:
+            return
+        path = staging_dir / name
+        path.write_bytes(data)
+        extras.append(CivitaiFile(name=name, type="Metadata", format=fmt, size_bytes=len(data), download_url="",
+                                  sha256=hashlib.sha256(data).hexdigest(), local_path=path))
+        taken.add(name)
+
+    try:                                                       # Civitai's own metadata, once per model file
+        info = card.info_json(meta).encode("utf-8")
+        for f in files:
+            add(card.stem_of(f.name) + ".civitai.info", info, "JSON")
+    except Exception as exc:                                   # noqa: BLE001
+        log.warning("civitai version %s: no .civitai.info files (%s)", version_id, exc)
+
+    preview_file = None
+    try:                                                       # the preview image, stored under each model file's name
+        got = _fetch_preview(card.preview_url(meta))
+        if got and files:
+            data, ext = got
+            for f in files:
+                add(f"{card.stem_of(f.name)}.preview{ext}", data, "Image")
+            preview_file = f"{card.stem_of(files[0].name)}.preview{ext}"
+    except Exception as exc:                                   # noqa: BLE001
+        log.warning("civitai version %s: no preview image (%s)", version_id, exc)
+
+    try:                                                       # the model card
+        model: dict = {}
+        if model_id:
+            try:
+                got_model = _get_json(f"{api_base}/api/v1/models/{model_id}", token=token)
+                model = got_model if isinstance(got_model, dict) else {}
+            except Exception as exc:                           # noqa: BLE001 - creator, tags and rights are then left out
+                log.warning("civitai model %s: no model details for the card (%s)", model_id, exc)
+        text = card.model_card(meta, model, [{"name": f.name, "type": f.type, "size": f.size_bytes, "sha256": f.sha256} for f in files],
+                               civitai_source_url(model_id, version_id, api_base), preview_file)
+        add("README.md", text.encode("utf-8"), "Markdown")
+    except Exception as exc:                                   # noqa: BLE001
+        log.warning("civitai version %s: no model card (%s)", version_id, exc)
+    return extras
 
 
 def synthesize_commit(version_id: int, files: list[CivitaiFile]) -> str:
@@ -191,7 +271,8 @@ def to_staged_snapshot(snap: CivitaiSnapshot) -> "StagedSnapshot":
     """
     from .hf_source import StagedFile, StagedSnapshot
 
-    commit = synthesize_commit(snap.version_id, snap.files)
+    all_files = list(snap.files) + list(snap.extra_files)
+    commit = synthesize_commit(snap.version_id, all_files)
     rid = repo_id_for(snap.model_id, snap.model_name)
 
     staged_files = [
@@ -202,7 +283,7 @@ def to_staged_snapshot(snap: CivitaiSnapshot) -> "StagedSnapshot":
             etag=f.sha256 or "",      # echo the content sha256 as the etag
             sha256=f.sha256,          # verified against the downloaded bytes
         )
-        for f in snap.files
+        for f in all_files
     ]
     return StagedSnapshot(
         repo_id=rid,

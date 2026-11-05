@@ -1,7 +1,17 @@
 // A small, safe Markdown renderer. It builds DOM nodes with text nodes only: README text from the network never becomes HTML.
 // Supported: front matter (shown folded), headings, paragraphs, fenced code, lists (nested), block quotes, tables, rules,
-// **bold**, *italic*, `code`, links (http/https only; images are not loaded, they show as [image: alt]).
+// **bold**, *italic*, `code`, links (http/https only). Images are never loaded from the network: they show as [image: alt], except that the
+// caller may pass `image(path, alt)` to renderMarkdown, which is asked only for a relative path inside the repository (no scheme, no leading
+// slash, no `..`) and returns an element or null.
 import { h, safeUrl } from './lib.js';
+
+let imageHook = null;
+const SAFE_REL = /^(?!\/)(?![a-zA-Z][a-zA-Z0-9+.-]*:)(?!(?:.*\/)?\.\.(?:\/|$))[^\\?#]+$/;
+function picture(path, alt) {
+  let el = null;
+  if (imageHook && SAFE_REL.test(path)) { try { el = imageHook(decodeURIComponent(path), alt); } catch { el = null; } }
+  return el || h('span', { class: 'md-img' }, `[image${alt ? ': ' + alt : ''}]`);
+}
 
 function link(href, kids) {
   const u = safeUrl(href);
@@ -11,7 +21,7 @@ function link(href, kids) {
 const RULES = [
   [/`([^`\n]+)`/, (m) => h('code', null, m[1])],
   [/\[!\[([^\]]*)\]\([^)]*\)\]\(\s*<?([^)\s>]*)>?[^)]*\)/, (m) => link(m[2], m[1] || 'link')],
-  [/!\[([^\]]*)\]\([^)]*\)/, (m) => h('span', { class: 'md-img' }, `[image${m[1] ? ': ' + m[1] : ''}]`)],
+  [/!\[([^\]]*)\]\(\s*<?([^)\s>]*)>?[^)]*\)/, (m) => picture(m[2], m[1])],
   [/\[([^\]]+)\]\(\s*<?([^)\s>]*)>?(?:\s+"[^"]*")?\s*\)/, (m) => link(m[2], inline(m[1]))],
   [/<(https?:\/\/[^>\s]+)>/, (m) => link(m[1], m[1])],
   [/https?:\/\/[^\s<>()[\]]*[^\s<>()[\].,;:!?'"]/, (m) => link(m[0], m[0])],
@@ -124,7 +134,12 @@ function blocks(lines, into) {
   flush();
 }
 
-export function renderMarkdown(src) {
+export function renderMarkdown(src, opts = {}) {
+  imageHook = typeof opts.image === 'function' ? opts.image : null;
+  try { return renderMarkdownText(src); } finally { imageHook = null; }
+}
+
+function renderMarkdownText(src) {
   const root = h('div', { class: 'md' });
   let text = String(src).replace(/\r\n?/g, '\n');
   const fm = /^---\n([\s\S]*?)\n---[ \t]*(\n|$)/.exec(text);

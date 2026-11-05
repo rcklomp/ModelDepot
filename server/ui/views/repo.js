@@ -1,5 +1,5 @@
 import { h, icon, api, qs, badge, bytes, date, dateTime, copyBtn, codeBlock, confirmDialog, infoDialog, empty, errorBox, loading, tabs, toast, go,
-  origin, plural, refreshStatus, safeUrl, setTitle, sourceName, state, debounce } from '../lib.js';
+  origin, plural, refreshStatus, safeUrl, setTitle, sourceName, state, debounce, tokens } from '../lib.js';
 
 const SHOW = 300;
 
@@ -72,7 +72,21 @@ export default async function repo(page, route) {
   async function readmePanel() {
     if (!d.readme) return empty('No README', 'This repository has no README.md. The files are still listed under Files.');
     const { renderMarkdown } = await import('../markdown.js');
-    return renderMarkdown(d.readme);
+    // an image in the README is a file of this repository (a Civitai model's preview, for example): it is shown from this server, nothing else is loaded
+    const base = `/${type === 'dataset' ? 'datasets/' : ''}${id.split('/').map(encodeURIComponent).join('/')}/resolve/main/`;
+    const image = (path, alt) => {
+      const url = base + path.split('/').map(encodeURIComponent).join('/');
+      const img = h('img', { class: 'md-pic', alt: alt || '', loading: 'lazy' });
+      if (!(status && status.read_token_required)) { img.src = url; return img; }
+      // this server asks for a read token and an <img> cannot send one: fetch the file with it and show it from memory
+      fetch(url, { headers: tokens.read ? { Authorization: 'Bearer ' + tokens.read } : {} })
+        .then((r) => (r.ok ? r.blob() : Promise.reject(new Error('not available'))))
+        .then((b) => new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(b); }))
+        .then((u) => { img.src = u; })
+        .catch(() => img.replaceWith(h('span', { class: 'md-img' }, `[image${alt ? ': ' + alt : ''}]`)));
+      return img;
+    };
+    return renderMarkdown(d.readme, { image });
   }
 
   // ---- Revisions
