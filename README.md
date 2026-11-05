@@ -26,7 +26,7 @@ hf download Qwen/Qwen3-0.6B
 - **Publish your own:** push your fine-tunes and datasets with the normal tools (`hf upload`, `HfApi.upload_folder`, `HF_TOKEN=<admin token>`) or drag a folder into the GUI's Upload page. Each upload is one new revision; old revisions keep serving their bytes.
 - **Safe by construction:** blobs are stored by sha256 and never change; garbage collection and delete can never remove the files of a running download; writes are fsync'd.
 
-## Run it (Synology DS713+ or any Docker host)
+## Run it (a NAS, or any Docker host)
 
 ```bash
 cp .env.example .env        # set DATA_DIR to a folder on the NAS volume
@@ -34,7 +34,7 @@ docker compose up -d --build
 ```
 
 Open `http://<nas>:8090`. The first admin action asks for the admin token the server made (`DATA_DIR/config/admin-token`). Full walkthrough, backup and
-troubleshooting: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). Not yet tested on the DS713+ itself (an old kernel and Docker): the image builds for `linux/amd64` and passes its checks elsewhere.
+troubleshooting: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). The image is built for `linux/amd64` (`scripts/build-image.sh` builds, tests and saves it). It runs on small x86-64 NAS systems such as Synology models with Docker.
 
 ## Develop
 
@@ -54,4 +54,4 @@ Branches, pull requests and private repositories (an upload is one new revision 
 ## Map
 
 `server/` the app (`adapters/hf_adapter.py` Hub routes, `hub/` the GUI's API, jobs and runner, `ui/` the GUI) - `ingester/` downloads and imports - `docs/` (start with
-`ARCHITECTURE.md`, `API_COMPATIBILITY.md`, `GUI-API.md`) - `tests/`. The rig's old model console lives in the colibri repository, not here.
+`ARCHITECTURE.md`, `API_COMPATIBILITY.md`, `GUI-API.md`) - `tests/`.

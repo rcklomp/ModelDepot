@@ -45,7 +45,7 @@ def test_hf_cli_download_dataset(make_live, tmp_path):
 
 
 def test_load_dataset(make_live):
-    """The call the owner asked for by name."""
+    """The call users make by name."""
     live = make_live()
     stage_repo(live.repo, DS, DS_FILES)
     code = ("from datasets import load_dataset\nds = load_dataset('acme/tiny-ds')\n"

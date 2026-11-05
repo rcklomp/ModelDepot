@@ -1,7 +1,7 @@
 # The whole application is ONE container on ONE port.
 #   cp .env.example .env      # set DATA_DIR to a folder on the NAS volume, e.g. /volume1/docker/modeldepot
 #   docker compose up -d --build
-# then open http://<nas>:8090 in a browser (8090, not 8000: the NAS already uses 8000 for the restic backup server).
+# then open http://<nas>:8090 in a browser (8090 rather than 8000, which other services on a NAS often use).
 services:
   modeldepot:
     build: .

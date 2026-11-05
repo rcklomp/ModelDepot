@@ -9,7 +9,7 @@ Two implementations:
   - SQLiteIndex: the default; gives cheap repo/revision/blob lookups and is the
     cache target for derived reference counts during GC.
   - NullIndex: does nothing. Useful on the most resource-constrained hosts
-    (e.g. the DS713+), where the cost of maintaining an index isn't worth it
+    (e.g. a small Atom-class NAS), where the cost of maintaining an index isn't worth it
     and direct directory walks are fine.
 """
 from __future__ import annotations

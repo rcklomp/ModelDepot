@@ -51,7 +51,7 @@ def _get(url):
 
 
 def test_the_client_refuses_a_file_over_50_gb_by_default(monkeypatch, server):
-    """Positive control: with the client's own limit the error of the owner's log comes before any request is made."""
+    """Positive control: with the client's own limit the error users reported comes before any request is made."""
     url, hits = server
     monkeypatch.setattr(constants, "MAX_HTTP_DOWNLOAD_SIZE", 50 * 1000 ** 3)       # restored after the test
     with pytest.raises(ValueError, match="too large to be downloaded"):

@@ -1,5 +1,5 @@
 # One image for the whole application: the Hugging Face-compatible server, the GUI and the download worker.
-# Built for the owner's Synology DS713+ (x86-64 Intel Atom, 4 GB RAM, an old kernel):
+# Built for small x86-64 NAS systems (Intel Atom class, 4 GB RAM, an old kernel):
 #   scripts/build-image.sh        (checks, builds, tests the image and saves it; or by hand:)
 #   docker build --platform linux/amd64 -t modeldepot:latest .
 #

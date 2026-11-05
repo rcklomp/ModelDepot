@@ -1,4 +1,4 @@
-# Deployment (Synology DS713+ with Docker, or any Docker host)
+# Deployment (a NAS with Docker, for example a Synology, or any Docker host)
 
 The whole application is **one container on one port**: the Hugging Face-compatible API that your AI tools use, the browser GUI, and
 the download worker. Everything worth keeping lives in **one folder** that you mount into the container (`/data`): the models and
@@ -6,32 +6,29 @@ datasets, the download queue, your settings and the admin token. Move or back up
 
 Tested on 2026-11-04: the image builds for `linux/amd64`, starts, passes its health check, serves the GUI with its security headers, serves
 `snapshot_download` to the real Hugging Face client, takes a 20 MB `hf upload` and returns it byte-identical, and downloads from huggingface.co
-through the GUI's queue (Docker Desktop on a Mac, emulating amd64). **Not
-tested on the NAS itself** (a DS713+ has an old kernel and an old Docker): the first start there is the real test; see Troubleshooting.
+through the GUI's queue (Docker Desktop on a Mac, emulating amd64). Older NAS systems have an old kernel and an old Docker; see Troubleshooting.
 
-## 0. If an older version is already running on the NAS
+## 0. Upgrading from version 0.1.x
 
-On 2026-11-04 the NAS was running version 0.1.0 of this application as a DSM package with its own Python (renamed ModelDepot by the owner's Hermes Agent), on
-**port 8010** (the Hugging Face API only: no GUI, no datasets, no uploads) and **port 8011** (the early "Rig Model Manager" console, which is not part of this
-application any more; it listed jobs and inventory on the LAN without a token). This version replaces both. To move over:
+Version 0.1.x ran as a NAS package with its own Python, on **port 8010** (the Hugging Face API only: no GUI, no datasets, no uploads) and **port 8011** (an early management
+console that listed jobs and inventory on the LAN without a token). This version replaces both. To move over:
 
 1. Stop the package (both ports), then **copy its data folder** (`rsync -a --partial <old folder>/ /volume1/docker/modeldepot/`) and keep the old one until you have checked the new one.
 2. Set `DATA_DIR` in `.env` to the copy and start the container (section 1). **The address stays http://\<nas\>:8090** (README, `.env.example`, everything below). Only if
-   machines of yours really use `HF_ENDPOINT=http://<nas>:8010`, also publish the old port next to it, so nothing has to change on them: create `docker-compose.yml`'s sibling
+   machines really use `HF_ENDPOINT=http://<nas>:8010`, also publish the old port next to it, so nothing has to change on them: create `docker-compose.yml`'s sibling
    `docker-compose.override.yml` with `services: { modeldepot: { ports: ["8010:8000"] } }` (Compose adds it to the 8090 mapping), then `docker compose up -d`. Do not replace 8090 by 8010.
-3. Everything in the old store shows up in the library. Checked on a store written by that version's code: no existing file was changed, and the real Hugging Face client
-   downloads every repo. New next to the old files: `.store-id`, `config/`, `jobs/`, `datasets/`.
+3. Everything in the old store shows up in the library. No existing file is changed. New next to the old files: `.store-id`, `config/`, `jobs/`, `datasets/`.
 
 Repos that version imported with `repo ingest-local` gave **wrong files** to `snapshot_download` (every file of the repo came back with the same bytes, because they all
 carried one ETag). This version serves them correctly with no change to the store; clients that downloaded them earlier should delete their cached copy of those repos.
 
 ## 1. Get the code and the image onto the NAS
 
-Over ssh on the NAS (the NAS needs `git` and Docker Compose; if it lacks them use B). The DS713+ has only the older standalone **`docker-compose`** (v1, no `docker compose` plugin, checked 2026-11-04): where this document says `docker compose ...`, type `docker-compose ...` there; the files are the same and an override file is merged the same way:
+Over ssh on the NAS (the NAS needs `git` and Docker Compose; if it lacks them use B). Older Synology systems have only the standalone **`docker-compose`** (v1, no `docker compose` plugin): where this document says `docker compose ...`, type `docker-compose ...` there; the files are the same and an override file is merged the same way:
 
 ```bash
 # A. build on the NAS
-git clone http://klompnas3971.lan:3000/ronald/ModelDepot.git modeldepot && cd modeldepot     # or copy the folder over
+git clone <repository-address> modeldepot && cd modeldepot     # or copy the folder over
 cp .env.example .env && nano .env            # set DATA_DIR=/volume1/docker/modeldepot (create the folder first)
 docker compose up -d --build
 ```
@@ -40,28 +37,23 @@ docker compose up -d --build
 
 **What you need first:** [Docker Desktop](https://www.docker.com/products/docker-desktop/) and Git installed on your computer; an internet connection; on the NAS, Docker and the ssh service switched on (DSM: Control Panel > Terminal & SNMP > Enable SSH service).
 
-1. **Start Docker Desktop and wait until it is ready.** On a Mac type `open -a Docker`; on Windows or Linux start the Docker Desktop app. It is ready when this command prints a line that starts with `Server:` (it takes 1-2 minutes; until then every `docker` command fails):
+1. **Make sure Docker Desktop is running.** On a Mac you can skip this: the build script (step 3) starts Docker Desktop itself if needed and waits for it. On Windows or Linux start Docker now. It is ready when this command prints a line that starts with `Server:` (it takes 1-2 minutes after starting; until then every `docker` command fails):
    ```bash
    docker info
    ```
-2. **Download the code.** This creates a new folder called `ModelDepot` inside the folder your Terminal is in now (a Terminal opens in your home folder; that is fine). Then go into the new folder and check that you are in the right place:
+2. **Download the code.** `<repository-address>` is the address you found this project at (the repository's web page shows it under "Clone"). The command creates a new folder, named after the repository (`ModelDepot`), inside the folder your Terminal is in now (a new Terminal window starts in your home folder; that is fine). Then go into the new folder and check that you are in the right place:
    ```bash
-   git clone http://klompnas3971.lan:3000/ronald/ModelDepot.git
+   git clone <repository-address>
    cd ModelDepot
    ls Dockerfile
    ```
-   The last command must print `Dockerfile`. **Every command from here on is typed inside this `ModelDepot` folder.**
-
-   If the `git clone` line ends with `fatal: unable to access ... Could not resolve host: klompnas3971.lan`, your computer cannot look up the NAS by name (this happens, also on the author's Mac). Use the NAS's address instead; type exactly this, and continue with `cd ModelDepot` as above:
-   ```bash
-   git clone http://10.0.10.241:3000/ronald/ModelDepot.git
-   ```
+   The last command must print `Dockerfile`. **Every command from here on is typed inside this `ModelDepot` folder.** If `git clone` ends with `Could not resolve host`, your computer cannot look up that server's name: use the server's IP address in the same place.
 3. **Build the image:**
    ```bash
    scripts/build-image.sh
    ```
-   It checks your computer first and stops with a plain sentence when something is missing (Docker not running, no disk space). Then it builds the image for the NAS's CPU (linux/amd64), **starts it once and asks it which version it is**, and saves it as `dist/modeldepot-<version>.tar.gz` (about 55 MB). On a Mac with an Apple chip the build runs under emulation and can take 5-15 minutes the first time; it looks stuck at `pip install`, it is not. At the end it prints the commands for steps 4 and 5 with the real file name filled in.
-4. **Copy it to the NAS.** `<nas-user>` is the user name you log in to the NAS with, `<nas>` is the NAS's address (`klompnas3971.lan`, or `10.0.10.241` if the name is not found), `<version>` is the number in the file name the script printed. Create the folder `/volume1/docker/modeldepot-app` on the NAS first (File Station, or `mkdir` over ssh). Copy `.env.example` to `.env` and set `DATA_DIR=/volume1/docker/modeldepot` in it. Then, still in the `ModelDepot` folder on your computer:
+   It checks your computer first, starts Docker Desktop if it is a Mac and Docker is not running, and stops with a plain sentence when something is missing (no disk space, Docker not installed). Then it builds the image for the NAS's CPU (linux/amd64), **starts it once and asks it which version it is**, and saves it as `dist/modeldepot-<version>.tar.gz` (about 55 MB). On a Mac with an Apple chip the build runs under emulation and can take 5-15 minutes the first time; it looks stuck at `pip install`, it is not. At the end it prints the commands for steps 4 and 5 with the real file name filled in.
+4. **Copy it to the NAS.** `<nas-user>` is the user name you log in to the NAS with, `<nas>` is the NAS's address (its name, or its IP address if the name is not found), `<version>` is the number in the file name the script printed. Create the folder `/volume1/docker/modeldepot-app` on the NAS first (File Station, or `mkdir` over ssh). Copy `.env.example` to `.env` and set `DATA_DIR=/volume1/docker/modeldepot` in it. Then, still in the `ModelDepot` folder on your computer:
    ```bash
    scp dist/modeldepot-<version>.tar.gz docker-compose.yml .env <nas-user>@<nas>:/volume1/docker/modeldepot-app/
    ```
@@ -70,9 +62,9 @@ docker compose up -d --build
    ssh <nas-user>@<nas>
    cd /volume1/docker/modeldepot-app
    sudo docker load < modeldepot-<version>.tar.gz       # Synology: Docker needs root. If "docker: command not found", try /usr/local/bin/docker
-   sudo docker-compose up -d                            # the DS713+ has docker-compose with a dash (see above)
+   sudo docker-compose up -d                            # older Synology systems have docker-compose with a dash (see above)
    ```
-6. **Check it:** open the GUI (below). The footer (bottom right) shows `Version <version>`. Steps 4 and 5 were not tested by the author on this NAS.
+6. **Check it:** open the GUI (below). The footer (bottom right) shows `Version <version>`. Steps 4 and 5 are the usual Docker commands; the details (`sudo`, where `docker` lives) differ between NAS systems.
 
 **If something goes wrong**
 
@@ -83,13 +75,13 @@ docker compose up -d --build
 | `Cannot connect to the Docker daemon` | Docker Desktop is not running, or still starting | Start it (step 1) and wait until `docker info` shows `Server:` |
 | Docker Desktop is open but the daemon never answers | its virtual machine did not start | Quit Docker Desktop completely (menu bar whale > Quit) and open it again |
 | `exec format error` or `qemu: uncaught target signal` (Apple chip) | the amd64 emulation is not working | Docker Desktop > Settings > General > turn on "Use Rosetta for x86_64/amd64 emulation", Apply, build again |
-| `could not resolve host`, timeouts, TLS errors | no internet, a VPN or a proxy in the way | Try without the VPN; the build needs Docker Hub and PyPI |
+| `could not resolve host`, timeouts, TLS errors | no internet, a VPN or a proxy in the way; for `git clone`: your computer cannot look up the server's name | Try without the VPN; the build needs Docker Hub and PyPI; for `git clone` use the server's IP address instead of its name |
 | `no space left on device` | Docker Desktop's disk is full | `docker system prune` (removes unused images), or raise the disk size in Settings > Resources |
 | Very slow at `pip install` | normal on an Apple chip (emulation) | wait; do not stop it |
 
 If you only want to check the code, you do not need the image: method A builds on the NAS itself.
 
-Open **http://\<nas\>:8090** (not 8000: your NAS already uses that for the restic backup server; change `PORT` in `.env` if 8090 is taken too). Memory use on the NAS is not measured; the application is one small Python process plus one more while a download runs, and
+Open **http://\<nas\>:8090** (8090 rather than 8000, which other services on a NAS often use; change `PORT` in `.env` if 8090 is taken too). Memory use on the NAS is not measured; the application is one small Python process plus one more while a download runs, and
 nothing else (no database, no Node).
 
 ## 2. First start

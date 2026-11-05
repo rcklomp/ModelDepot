@@ -8,13 +8,13 @@
 # resume — an interrupted blob is simply re-fetched on the next run.
 #
 # Usage:
-#   ./scripts/rsync-to-target.sh /volume1/llm-mirror /mnt/backup/llm-mirror
-#   ./scripts/rsync-to-target.sh /volume1/llm-mirror nas2:/volume1/llm-mirror
+#   ./scripts/rsync-to-target.sh /volume1/modeldepot /mnt/backup/modeldepot
+#   ./scripts/rsync-to-target.sh /volume1/modeldepot nas2:/volume1/modeldepot
 #
 # Common patterns:
-#   - Replicate to an external USB SSD: ./scripts/rsync-to-target.sh /volume1/llm-mirror /Volumes/MySSD/llm-mirror
-#   - Replicate to a second NAS:         ./scripts/rsync-to-target.sh /volume1/llm-mirror nas2:/volume1/llm-mirror
-#   - Restore (reverse direction):       ./scripts/rsync-to-target.sh /Volumes/MySSD/llm-mirror /volume1/llm-mirror
+#   - Replicate to an external USB SSD: ./scripts/rsync-to-target.sh /volume1/modeldepot /Volumes/MySSD/modeldepot
+#   - Replicate to a second NAS:         ./scripts/rsync-to-target.sh /volume1/modeldepot nas2:/volume1/modeldepot
+#   - Restore (reverse direction):       ./scripts/rsync-to-target.sh /Volumes/MySSD/modeldepot /volume1/modeldepot
 #
 set -euo pipefail
 

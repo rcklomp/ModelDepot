@@ -25,3 +25,6 @@ venv/
 
 # ZCode session artifacts
 .zcode/
+
+# Private notes for local sessions (names of devices and people): never commit
+CLAUDE.local.md

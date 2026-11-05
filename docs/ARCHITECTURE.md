@@ -36,5 +36,4 @@ the files of a running download.)
 
 ## What is deliberately not here
 
-Spaces; branches and pull requests (uploads go to `main` only); the Xet protocol (clients set `HF_HUB_DISABLE_XET=1`); any knowledge of the inference engines that use it. The rig, Franken and Ollama code that
-used to live here is in the colibri repository (`tools/hot-expert/rig_console/`).
+Spaces; branches and pull requests (uploads go to `main` only); the Xet protocol (clients set `HF_HUB_DISABLE_XET=1`); any knowledge of the inference engines that use it.
