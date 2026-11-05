@@ -50,13 +50,18 @@ docker compose up -d --build
    cd ModelDepot
    ls Dockerfile
    ```
-   The last command must print `Dockerfile`. **Every command from here on is typed inside this `ModelDepot` folder.** (If `git` cannot find `klompnas3971.lan`, use the NAS's IP address in its place.)
+   The last command must print `Dockerfile`. **Every command from here on is typed inside this `ModelDepot` folder.**
+
+   If the `git clone` line ends with `fatal: unable to access ... Could not resolve host: klompnas3971.lan`, your computer cannot look up the NAS by name (this happens, also on the author's Mac). Use the NAS's address instead; type exactly this, and continue with `cd ModelDepot` as above:
+   ```bash
+   git clone http://10.0.10.241:3000/ronald/ModelDepot.git
+   ```
 3. **Build the image:**
    ```bash
    scripts/build-image.sh
    ```
    It checks your computer first and stops with a plain sentence when something is missing (Docker not running, no disk space). Then it builds the image for the NAS's CPU (linux/amd64), **starts it once and asks it which version it is**, and saves it as `dist/modeldepot-<version>.tar.gz` (about 55 MB). On a Mac with an Apple chip the build runs under emulation and can take 5-15 minutes the first time; it looks stuck at `pip install`, it is not. At the end it prints the commands for steps 4 and 5 with the real file name filled in.
-4. **Copy it to the NAS.** `<nas-user>` is the user name you log in to the NAS with, `<nas>` is the NAS's address (`klompnas3971.lan` or its IP address), `<version>` is the number in the file name the script printed. Create the folder `/volume1/docker/modeldepot-app` on the NAS first (File Station, or `mkdir` over ssh). Copy `.env.example` to `.env` and set `DATA_DIR=/volume1/docker/modeldepot` in it. Then, still in the `ModelDepot` folder on your computer:
+4. **Copy it to the NAS.** `<nas-user>` is the user name you log in to the NAS with, `<nas>` is the NAS's address (`klompnas3971.lan`, or `10.0.10.241` if the name is not found), `<version>` is the number in the file name the script printed. Create the folder `/volume1/docker/modeldepot-app` on the NAS first (File Station, or `mkdir` over ssh). Copy `.env.example` to `.env` and set `DATA_DIR=/volume1/docker/modeldepot` in it. Then, still in the `ModelDepot` folder on your computer:
    ```bash
    scp dist/modeldepot-<version>.tar.gz docker-compose.yml .env <nas-user>@<nas>:/volume1/docker/modeldepot-app/
    ```

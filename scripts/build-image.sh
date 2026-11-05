@@ -59,13 +59,13 @@ OUT="dist/modeldepot-$VERSION.tar.gz"
 docker save "modeldepot:$VERSION" modeldepot:latest | gzip > "$OUT" || die "could not write $OUT (disk full?)."
 echo "$OUT ($(du -h "$OUT" | cut -f1))"
 
-say "5/5 Done. To put it on the NAS (docs/DEPLOYMENT.md section 1, method B):"
+say "5/5 Done. Next: put it on the NAS (steps 4 to 6 of method B in docs/DEPLOYMENT.md section 1):"
 cat <<EOF
-  1. Copy the file, docker-compose.yml and .env (from .env.example) to the NAS, e.g.:
+  4. Copy the file, docker-compose.yml and .env (.env.example filled in) to the NAS, e.g.:
        scp $OUT docker-compose.yml .env <nas-user>@<nas>:/volume1/docker/modeldepot-app/
-  2. On the NAS (ssh in; on Synology Docker needs root, so use sudo):
+  5. On the NAS (ssh in; on Synology Docker needs root, so use sudo):
        cd /volume1/docker/modeldepot-app
        sudo docker load < modeldepot-$VERSION.tar.gz
        sudo docker-compose up -d          # the old DS713+ has docker-compose with a dash
-  3. Check the running version: http://<nas>:8090 (footer, bottom right) or curl -s http://<nas>:8090/api/hub/status
+  6. Check the running version: http://<nas>:8090 (footer, bottom right) or curl -s http://<nas>:8090/api/hub/status
 EOF
