@@ -7,7 +7,7 @@ const CIV_TYPES = [['', 'Any type'], ['Checkpoint', 'Checkpoint'], ['LORA', 'LoR
 const FORMATS = [['', 'Any format'], ['gguf', 'GGUF'], ['safetensors', 'safetensors'], ['mlx', 'MLX']];
 
 // Kept while you move between pages, so coming back from the Queue does not lose the search.
-const memo = { src: 'hf', site: '', type: 'model', q: '', sort: 'downloads', fmt: '', cq: '', csort: 'Highest Rated', ctype: '', nsfw: false, results: null, err: null, sel: null, version: 'main' };
+const memo = { src: 'hf', site: '', type: 'model', q: '', sort: 'downloads', fmt: '', cq: '', csort: 'Highest Rated', ctype: '', nsfw: null, results: null, err: null, sel: null, version: 'main' };
 
 /** "https://huggingface.co/datasets/org/name/tree/dev", "datasets/org/name" or "org/name" -> {id, type, rev} */
 export function parseRepo(text) {
@@ -35,6 +35,10 @@ function upstreamError(e, retry) {
     soft ? h('p', { class: 'muted' }, /Settings/.test(e.detail) ? h('a', { href: '#/settings' }, 'Open Settings') : 'The server may be offline or the site may be down. Your library and everything else still work.') : null,
     h('button', { class: 'btn', type: 'button', onclick: retry }, icon('retry'), 'Try again'));
 }
+
+// Mature models are only returned when the search asks for them. Until the user has ticked or unticked the box, Civitai.red (the site that
+// carries them) asks for them and civitai.com does not.
+const wantsNsfw = () => (memo.nsfw === null ? memo.site === 'civitai.red' : memo.nsfw);
 
 export default async function download(page, route) {
   setTitle('Download');
@@ -65,7 +69,7 @@ export default async function download(page, route) {
     const sel = (opts, val, label) => { const s = h('select', { 'aria-label': label }, opts.map(([v, t]) => h('option', { value: v, selected: v === val }, t))); return s; };
     const sort = sel(civ ? CIV_SORTS : HF_SORTS, civ ? memo.csort : memo.sort, 'Sort by');
     const fmt = civ ? sel(CIV_TYPES, memo.ctype, 'Kind of model') : memo.type === 'model' ? sel(FORMATS, memo.fmt, 'File format') : null;
-    const nsfw = civ ? h('label', { class: 'check inline' }, h('input', { type: 'checkbox', checked: memo.nsfw, onchange: (e) => { memo.nsfw = e.target.checked; } }), 'Show NSFW') : null;
+    const nsfw = civ ? h('label', { class: 'check inline' }, h('input', { type: 'checkbox', checked: wantsNsfw(), onchange: (e) => { memo.nsfw = e.target.checked; form.requestSubmit(); } }), 'Show NSFW') : null;
     const form = h('form', { class: 'dl-form', onsubmit: (e) => {
       e.preventDefault();
       if (civ) Object.assign(memo, { cq: search.value.trim(), csort: sort.value, ctype: fmt.value }); else Object.assign(memo, { q: search.value.trim(), sort: sort.value, fmt: fmt ? fmt.value : '' });
@@ -103,7 +107,7 @@ export default async function download(page, route) {
     list.replaceChildren(loading('Searching…'));
     const civ = memo.src === 'civitai';
     try {
-      const r = await api('/search?' + qs(civ ? { source: 'civitai', site: memo.site, q: memo.cq, sort: memo.csort, filter: memo.ctype, nsfw: memo.nsfw, limit: 30 }
+      const r = await api('/search?' + qs(civ ? { source: 'civitai', site: memo.site, q: memo.cq, sort: memo.csort, filter: memo.ctype, nsfw: wantsNsfw(), limit: 30 }
         : { source: 'hf', type: memo.type, q: memo.q, sort: memo.sort, filter: memo.type === 'model' ? memo.fmt : '', limit: 30 }));
       if (my !== searchTicket) return;
       memo.results = r.results;
