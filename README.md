@@ -1,11 +1,11 @@
 # ModelDepot
 
-Your own **Hugging Face for the LAN**: a repository for AI **models and datasets** that runs in one Docker container on a NAS, with a browser GUI.
+Your own **Hugging Face for the LAN**: a repository for AI **models and datasets** that runs in one Docker container on any computer with Docker (a NAS, a mini PC, a server, a laptop), with a browser GUI.
 Machines on your network point `HF_ENDPOINT` at it, and `hf download`, `transformers`, `datasets`, vLLM, mlx_lm, llama.cpp and Ollama fetch from it as if it were
 huggingface.co. (No Spaces: they are apps, not files.)
 
 ```bash
-export HF_ENDPOINT=http://<nas>:8090
+export HF_ENDPOINT=http://<depot-host>:8090
 export HF_HUB_DISABLE_XET=1
 hf download Qwen/Qwen3-0.6B
 ```
@@ -14,7 +14,7 @@ hf download Qwen/Qwen3-0.6B
 
 - Download a model **once** for the whole household instead of once per machine.
 - If Hugging Face is blocked, rate-limited or a model is taken down, what you already stored keeps working.
-- Plain files on storage you own (a NAS volume): back it up or move it with `rsync`.
+- Plain files on storage you own (a NAS volume, a disk in a PC): back it up or move it with `rsync`.
 
 ## What you get
 
@@ -26,15 +26,15 @@ hf download Qwen/Qwen3-0.6B
 - **Publish your own:** push your fine-tunes and datasets with the normal tools (`hf upload`, `HfApi.upload_folder`, `HF_TOKEN=<admin token>`) or drag a folder into the GUI's Upload page. Each upload is one new revision; old revisions keep serving their bytes.
 - **Safe by construction:** blobs are stored by sha256 and never change; garbage collection and delete can never remove the files of a running download; writes are fsync'd.
 
-## Run it (a NAS, or any Docker host)
+## Run it (any computer with Docker)
 
 ```bash
-cp .env.example .env        # set DATA_DIR to a folder on the NAS volume
-docker compose up -d --build
+git clone <repository-address> && cd ModelDepot
+docker compose up -d --build        # optional first: cp .env.example .env, and set DATA_DIR / PORT in it
 ```
 
-Open `http://<nas>:8090`. The first admin action asks for the admin token the server made (`DATA_DIR/config/admin-token`). Full walkthrough, backup and
-troubleshooting: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). The image is built for `linux/amd64` (`scripts/build-image.sh` builds, tests and saves it). It runs on small x86-64 NAS systems such as Synology models with Docker.
+Open `http://localhost:8090` (from another computer: `http://<depot-host>:8090`, the address of the computer it runs on). The first admin action asks for the admin token the server made (`DATA_DIR/config/admin-token`). Full walkthrough, backup and
+troubleshooting: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). It runs on Intel/AMD (`linux/amd64`) and ARM (`linux/arm64`) computers; `scripts/build-image.sh` builds the image for either, tests it and saves it as one file you can copy to another computer.
 
 ## Develop
 

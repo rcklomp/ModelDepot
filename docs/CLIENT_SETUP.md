@@ -7,13 +7,13 @@ URL-based or local-file paths.
 Set these once (in `~/.bashrc`, `~/.zshrc`, or per-shell):
 
 ```bash
-export HF_ENDPOINT=http://<mirror-host>:<port>     # e.g. http://synology:8090
+export HF_ENDPOINT=http://<depot-host>:8090       # the address of the computer ModelDepot runs on
 export HF_HUB_DISABLE_XET=1                         # avoid the Xet chunk protocol
 ```
 
-> Replace `<mirror-host>:<port>` with your mirror's address (the hostname or IP
-> of the NAS/mini PC, port 8090 by default, or 443 if fronted by DSM's
-> reverse proxy with TLS — in which case use `https://`).
+> Replace `<depot-host>` with the address of the computer ModelDepot runs on (its
+> name or IP address), and 8090 with your port if you changed it (or 443 if a
+> reverse proxy with TLS is in front — in which case use `https://`).
 
 ---
 
@@ -39,7 +39,7 @@ pipe = StableDiffusionPipeline.from_pretrained("runwayml/stable-diffusion-v1-5")
 ### vLLM
 
 ```bash
-export HF_ENDPOINT=http://synology:8090
+export HF_ENDPOINT=http://<depot-host>:8090
 export HF_HUB_DISABLE_XET=1
 vllm serve mistralai/Mistral-7B-Instruct-v0.2 --port 8001
 ```
@@ -50,7 +50,7 @@ honors `HF_ENDPOINT`.
 ### TGI (Text Generation Inference)
 
 ```bash
-export HF_ENDPOINT=http://synology:8090
+export HF_ENDPOINT=http://<depot-host>:8090
 export HF_HUB_DISABLE_XET=1
 docker run --gpus all -p 8080:80 \
   -e HF_ENDPOINT=$HF_ENDPOINT -e HF_HUB_DISABLE_XET=1 \
@@ -61,7 +61,7 @@ docker run --gpus all -p 8080:80 \
 ### MLX (Apple Silicon)
 
 ```bash
-export HF_ENDPOINT=http://synology:8090
+export HF_ENDPOINT=http://<depot-host>:8090
 export HF_HUB_DISABLE_XET=1
 python -m mlx_lm.generate --model mlx-community/Llama-3.2-1B-Instruct-4bit \
   --prompt "hello"
@@ -72,7 +72,7 @@ python -m mlx_lm.generate --model mlx-community/Llama-3.2-1B-Instruct-4bit \
 ### huggingface_hub CLI
 
 ```bash
-export HF_ENDPOINT=http://synology:8090
+export HF_ENDPOINT=http://<depot-host>:8090
 export HF_HUB_DISABLE_XET=1
 hf download mistralai/Mistral-7B-Instruct-v0.2 \
   --local-dir ./mistral
@@ -86,7 +86,7 @@ Ollama pulls GGUFs from Hugging Face via the `hf.co/<user>/<repo>:<file>` form,
 and **honors `HF_ENDPOINT`** for that resolution:
 
 ```bash
-export HF_ENDPOINT=http://synology:8090
+export HF_ENDPOINT=http://<depot-host>:8090
 export HF_HUB_DISABLE_XET=1
 ollama pull hf.co/bartowski/Llama-3.2-1B-Instruct-GGUF:Q4_K_M
 ollama run hf.co/bartowski/Llama-3.2-1B-Instruct-GGUF:Q4_K_M
@@ -97,7 +97,7 @@ The `:<quantization>` selects the GGUF file within the repo. For airgapped use
 
 ```bash
 # Download the GGUF from the mirror directly, then create from the local path:
-curl -O http://synology:8090/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf
+curl -O http://<depot-host>:8090/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf
 ollama create myllama -f - <<EOF
 FROM ./Llama-3.2-1B-Instruct-Q4_K_M.gguf
 EOF
@@ -112,10 +112,10 @@ mirror's `/resolve/` endpoint:
 
 ```bash
 # Download the GGUF from the mirror at startup:
-./llama-server --model-url http://synology:8090/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf
+./llama-server --model-url http://<depot-host>:8090/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf
 
 # Or load a file you already pulled:
-curl -O http://synology:8090/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf
+curl -O http://<depot-host>:8090/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf
 ./llama-server -m ./Llama-3.2-1B-Instruct-Q4_K_M.gguf
 ```
 
@@ -132,7 +132,7 @@ import it into LM Studio.
 
 ```bash
 # Pull the GGUF from the mirror:
-curl -O http://synology:8090/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf
+curl -O http://<depot-host>:8090/bartowski/Llama-3.2-1B-Instruct-GGUF/resolve/main/Llama-3.2-1B-Instruct-Q4_K_M.gguf
 ```
 
 Then in LM Studio: **folder icon → My Models → Import** (point at the downloaded
@@ -148,14 +148,14 @@ Quick smoke test from any client machine:
 
 ```bash
 # 1. Metadata endpoint:
-curl -s http://synology:8090/api/models/mistralai/Mistral-7B-Instruct-v0.2 | jq .sha
+curl -s http://<depot-host>:8090/api/models/mistralai/Mistral-7B-Instruct-v0.2 | jq .sha
 
 # 2. Resolve a small file and check the three HF headers are present:
-curl -sI http://synology:8090/mistralai/Mistral-7B-Instruct-v0.2/resolve/main/config.json \
+curl -sI http://<depot-host>:8090/mistralai/Mistral-7B-Instruct-v0.2/resolve/main/config.json \
   | grep -iE 'X-Repo-Commit|ETag|Content-Length'
 
 # 3. Full client flow (transformers):
-HF_ENDPOINT=http://synology:8090 HF_HUB_DISABLE_XET=1 \
+HF_ENDPOINT=http://<depot-host>:8090 HF_HUB_DISABLE_XET=1 \
   python -c "from transformers import AutoConfig; print(AutoConfig.from_pretrained('mistralai/Mistral-7B-Instruct-v0.2').model_type)"
 ```
 
@@ -190,7 +190,7 @@ The same client publishes to this server. Publishing needs the **admin token** (
 the read token (`MIRROR_AUTH_TOKEN`) can only download.
 
 ```bash
-export HF_ENDPOINT=http://<mirror-host>:<port>
+export HF_ENDPOINT=http://<depot-host>:<port>
 export HF_HUB_DISABLE_XET=1                  # required: Xet upload is not implemented
 export HF_TOKEN=<the admin token>
 ```

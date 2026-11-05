@@ -1,6 +1,6 @@
 # ModelDepot -- rules for a session started in this repository
 
-**What this is.** A self-hosted, Hugging Face-compatible repository for AI models and datasets (no Spaces), run in a Docker container on a small NAS (x86-64, 4 GB RAM,
+**What this is.** A self-hosted, Hugging Face-compatible repository for AI models and datasets (no Spaces), run in a Docker container on any computer with Docker (the main target is a small NAS: x86-64, 4 GB RAM,
 an old kernel, Docker installed), with a browser GUI. Machines on the LAN set `HF_ENDPOINT` to it and `huggingface_hub`, `transformers`, `hf download`, vLLM, mlx_lm,
 llama.cpp and Ollama fetch from it as if it were huggingface.co. Why: models and datasets stay available when the Hub is blocked, rate-limited or gone, and are
 downloaded once per LAN instead of once per machine.
@@ -14,7 +14,7 @@ JS and CSS, no build step), the core (`repository.py`, `storage.py`, `blobstore.
 `ingester/` downloads and imports (HF, Civitai, local, the `repo` CLI). `docs/` (start with ARCHITECTURE.md), `tests/` (unit, contract, `compat/` = the REAL huggingface_hub client against
 a live server, `hub/` = the GUI API). The principles in the README (storage is the truth, blobs immutable, derived state rebuildable) are not negotiable.
 
-**Deployment target.** A small NAS with Docker; the host port defaults to **8090** (8000 is often taken on a NAS). The image is built for linux/amd64
+**Deployment target.** Any computer with Docker, Intel/AMD or ARM (a NAS, a mini PC, a server, a laptop); a small NAS is the smallest machine it must fit on, not the only one. Never write instructions or scripts that assume one kind of machine. The host port defaults to **8090** (8000 is often taken). The image is built for linux/amd64 or linux/arm64
 (`scripts/build-image.sh` builds, tests and saves it). On a Mac, Docker Desktop must be running to build or test the image.
 
 **Rules for a session here.**
@@ -24,10 +24,10 @@ a live server, `hub/` = the GUI API). The principles in the README (storage is t
 - Never delete or rewrite a user's store (`MIRROR_ROOT`); anything that removes blobs must be safe against a download in progress.
 - Credentials: never read, print, copy or write credential files, tokens or ssh keys. Push only with the identity you were given. Other agents or people may push here
   too: `git pull --ff-only` first, never force-push, never rebase published commits.
-- A change lands on `main`; deploying it to a NAS is a separate step (`docs/DEPLOYMENT.md`). Say that plainly instead of claiming a deploy.
+- A change lands on `main`; deploying it to a computer is a separate step (`docs/DEPLOYMENT.md`). Say that plainly instead of claiming a deploy.
 - Small commits, one change each; code first, its doc in the same commit. Commit messages end with the attribution lines from the session's system reminder.
 - Instructions for people (README, `docs/`) start from nothing: say what to install, which folder to be in and how to check it, and test them from an empty folder.
 
 **This repository is public: no private details in it.** No host names, IP addresses, device models, user names, paths on a particular person's computer, and no wording that points at
-a specific person or role, in code, comments, docs, tests or commit messages. Use placeholders such as `<nas>` and `<repository-address>`. Notes that need such details
+a specific person or role, in code, comments, docs, tests or commit messages. Use placeholders such as `<depot-host>` and `<repository-address>`. Notes that need such details
 belong in `CLAUDE.local.md`, which is not in git.

@@ -1,7 +1,7 @@
 # One image for the whole application: the Hugging Face-compatible server, the GUI and the download worker.
-# Built for small x86-64 NAS systems (Intel Atom class, 4 GB RAM, an old kernel):
-#   scripts/build-image.sh        (checks, builds, tests the image and saves it; or by hand:)
-#   docker build --platform linux/amd64 -t modeldepot:latest .
+# Runs on any computer with Docker (linux/amd64 or linux/arm64) and is kept small enough for a small NAS (Intel Atom class, 4 GB RAM, an old kernel):
+#   scripts/build-image.sh        (checks, builds, tests the image and saves it; or by hand, in this folder:)
+#   docker build -t modeldepot:latest .
 #
 # - plain `uvicorn` (pure Python), not `uvicorn[standard]`: no uvloop / httptools, nothing built for a newer CPU than an Atom has;
 # - hf-xet (a Rust wheel the Hugging Face client pulls in) is removed: the client is told not to use it (HF_HUB_DISABLE_XET) and it is
