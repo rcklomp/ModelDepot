@@ -124,7 +124,7 @@ async function render() {
     if (mine !== seq) { if (stop) stop(); return; }
     cleanup = stop || null;
   } catch (e) {
-    page.replaceChildren(errorBox(e instanceof TypeError ? new ApiError(0, 'This screen could not be loaded: the server is not answering. Check that the NAS is on.') : e, () => render()));
+    page.replaceChildren(errorBox(e instanceof TypeError ? new ApiError(0, 'This screen could not be loaded: the server is not answering. Check that the computer ModelDepot runs on is switched on.') : e, () => render()));
   }
 }
 

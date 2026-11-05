@@ -95,7 +95,7 @@ def load_admin_token(root: Path, env_token: str = "") -> str:
         pass
     tok = secrets.token_urlsafe(24)
     _write_private(path, tok + "\n")
-    log.warning("created the admin token for the GUI: it is in %s (the GUI asks for it on the first admin action)", path)
+    log.warning("created the admin token for the GUI. It is the file %s inside this container (not printed here). Show it with: docker exec <container name> cat %s", path, path)
     return tok
 
 

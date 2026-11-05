@@ -33,7 +33,7 @@ git clone <repository-address> && cd ModelDepot
 docker compose up -d --build        # optional first: cp .env.example .env, and set DATA_DIR / PORT in it
 ```
 
-Open `http://localhost:8090` (from another computer: `http://<depot-host>:8090`, the address of the computer it runs on). The first admin action asks for the admin token the server made (`DATA_DIR/config/admin-token`). Full walkthrough, backup and
+Open `http://localhost:8090` (from another computer: `http://<depot-host>:8090`, the address of the computer it runs on). The first admin action asks for the admin token the server made on its first start; show it on the computer that runs ModelDepot with `docker exec modeldepot cat /data/config/admin-token`. Full walkthrough, backup and
 troubleshooting: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). It runs on Intel/AMD (`linux/amd64`) and ARM (`linux/arm64`) computers; `scripts/build-image.sh` builds the image for either, tests it and saves it as one file you can copy to another computer.
 
 ## Develop

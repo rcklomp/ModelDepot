@@ -186,7 +186,7 @@ export HF_TOKEN=<the token>          # huggingface_hub sends it as "Authorizatio
 
 ## Publishing your own models and datasets
 
-The same client publishes to this server. Publishing needs the **admin token** (`MIRROR_ADMIN_TOKEN`, or the file `<data folder>/config/admin-token`);
+The same client publishes to this server. Publishing needs the **admin token** (`MIRROR_ADMIN_TOKEN`, or the file `<data folder>/config/admin-token`; to show it: `docker exec modeldepot cat /data/config/admin-token`);
 the read token (`MIRROR_AUTH_TOKEN`) can only download.
 
 ```bash

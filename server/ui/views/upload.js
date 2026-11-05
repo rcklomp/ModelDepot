@@ -67,7 +67,7 @@ function putFile(f) {
       schedule();
     };
     x.onload = () => { let d = null; try { d = JSON.parse(x.responseText); } catch { /* not JSON */ } ok({ status: x.status, detail: d && typeof d.detail === 'string' ? d.detail : `The server answered HTTP ${x.status}.` }); };
-    x.onerror = () => no(new ApiError(0, 'The connection to the server broke while sending. Check that the NAS is on, then retry.'));
+    x.onerror = () => no(new ApiError(0, 'The connection to the server broke while sending. Check that the server is switched on, then retry.'));
     x.onabort = () => no(new ApiError(-1, 'cancelled'));
     x.send(f.file);                                   // the File itself: the browser streams it from disk, nothing is read into memory
   });

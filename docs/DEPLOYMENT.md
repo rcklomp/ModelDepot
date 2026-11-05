@@ -99,8 +99,13 @@ nothing else (no database, no Node).
 
 ## 2. First start
 
-- The server makes an **admin token** and writes it to `DATA_DIR/config/admin-token` (and once to `docker logs modeldepot`). The GUI asks for it the first time you
-  change something (download, delete, settings) and remembers it in that browser. Browsing the library needs no token. To choose your own, set `MIRROR_ADMIN_TOKEN` in `.env`.
+- The server makes an **admin token** on its first start. **To read it**, on the computer that runs ModelDepot (the container is named `modeldepot`; `sudo` in front if Docker says `permission denied`):
+  ```bash
+  docker exec modeldepot cat /data/config/admin-token
+  ```
+  `/data` is the data folder as the container sees it. On the computer itself the same file is `config/admin-token` inside the data folder: `DATA_DIR` in `.env`, or the folder `data` next to `docker-compose.yml`
+  if you set nothing (on Linux it belongs to root, so read it with `sudo`). The token is not written to the container log (the log only names the file). The GUI asks for the token the first time you
+  change something (download, delete, settings) and remembers it in that browser. Browsing the library needs no token. To choose your own, set `MIRROR_ADMIN_TOKEN` in `.env`; then there is no file.
 - Put your **Hugging Face token** in Settings if you want gated models (Llama, Gemma...). It is stored in `DATA_DIR/config/settings.json` (mode 600) and never shown again.
 - If the data folder is **not mounted** (a USB disk missing, a typo in `DATA_DIR`) the server refuses to create it on the system disk and says why in `docker logs`.
   An unexpectedly empty library right after an update is the other sign: check `store_id` in the GUI's Storage page against what you wrote down.

@@ -44,7 +44,7 @@ export default async function connect(page, route) {
     }[st.tab];
     out.replaceChildren(...lines.map(([title, ls]) => codeBlock(ls.filter((l) => l !== false && l != null).join('\n'), title)),
       ...(t ? [h('p', { class: 'muted' }, 'Replace ', h('code', null, '<read token>'), ' with the read token of this server. The administrator set it in MIRROR_AUTH_TOKEN.')] : []),
-      ...(st.tab === 'docker' ? [h('p', { class: 'muted' }, 'Inside a container, “localhost” is the container itself: use the NAS name or IP address.')] : []));
+      ...(st.tab === 'docker' ? [h('p', { class: 'muted' }, 'Inside a container, “localhost” is the container itself: use the name or IP address of the computer ModelDepot runs on.')] : []));
   }
   draw();
 }

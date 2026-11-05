@@ -47,7 +47,7 @@ export default async function storage(page) {
     const verifyBtn = h('button', { class: 'btn', type: 'button', onclick: async () => {
       const ok = await confirmDialog({ title: 'Check the integrity of everything?', confirm: 'Start the check',
         body: [h('p', null, `This reads every file in the library again (${bytes(lib)}) and compares it with the checksum recorded when it was stored.`),
-          h('p', { class: 'muted' }, 'On a NAS that can take from several minutes to hours. The library stays usable but a little slower. It runs as a job in the Queue and you can leave the page.')] });
+          h('p', { class: 'muted' }, 'On a large library or a slow disk that can take from several minutes to hours. The library stays usable but a little slower. It runs as a job in the Queue and you can leave the page.')] });
       if (!ok) return;
       try { await api('/ops/verify', { method: 'POST', body: {} }); toast('Integrity check started', { link: ['Open the queue', '#/queue'] }); go('#/queue'); }
       catch (e) { toast(e.detail || e.message, { kind: 'error' }); }
@@ -81,7 +81,7 @@ export default async function storage(page) {
 
     const tools = h('section', { class: 'card' }, h('h2', null, 'Maintenance'),
       h('div', { class: 'dz-row' }, h('div', null, h('b', null, 'Check integrity of everything'),
-        h('p', { class: 'muted' }, 'Reads every file once and compares its checksum. It takes a while on a NAS, because every byte of the library is read.')), verifyBtn),
+        h('p', { class: 'muted' }, 'Reads every file once and compares its checksum. It takes a while on a large library or a slow disk, because every byte of the library is read.')), verifyBtn),
       h('div', { class: 'dz-row stack' }, h('div', null, h('b', null, 'Free unused space'),
         h('p', { class: 'muted' }, 'Files no repository uses any more (left over after a deleted repository or a failed download) can be removed. You see what would go first, then decide. A download in progress is never touched: cleaning refuses to run while one is being stored, and files stored in the last hour are skipped.')),
         gcBtn), gcOut);

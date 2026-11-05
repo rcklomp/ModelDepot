@@ -111,7 +111,8 @@ a.badge:hover { text-decoration: none; filter: brightness(1.15); }
 .frow.pick { grid-template-columns: 18px minmax(0, 1fr) 80px; cursor: pointer; padding: 4px 10px; } .frow.pick:hover { background: var(--panel2); } .files > .btn { margin: 10px 14px; }
 .rev { display: flex; align-items: center; gap: 8px; padding: 9px 14px; flex-wrap: wrap; } .rev + .rev { border-top: 1px solid var(--line); } .use { max-width: 820px; }
 .codeblock { position: relative; margin-bottom: 14px; border-radius: 9px; } .codeblock-h { padding: 7px 90px 7px 12px; font-size: 12px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); }
-.codeblock pre { margin: 0; padding: 10px 12px; overflow-x: auto; line-height: 1.55; } .codeblock code { background: none; padding: 0; overflow-wrap: normal; } .codeblock > .btn { position: absolute; top: 4px; right: 6px; }
+.codeblock pre { margin: 0; padding: 10px 12px; overflow-x: auto; line-height: 1.55; }
+.token-help .codeblock pre { padding-right: 84px; white-space: pre-wrap; overflow-wrap: anywhere; } .codeblock code { background: none; padding: 0; overflow-wrap: normal; } .codeblock > .btn { position: absolute; top: 4px; right: 6px; }
 .danger-zone { margin-top: 30px; border: 1px solid color-mix(in srgb, var(--bad) 45%, var(--line)); border-radius: 10px; padding: 14px 18px; max-width: 860px; } .danger-zone h2 { color: var(--bad); margin-bottom: 6px; }
 .dz-row { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 10px 0; } .dz-row + .dz-row { border-top: 1px solid var(--line); } .dz-row p { margin: 2px 0 0; max-width: 560px; } .dz-row.stack { flex-wrap: wrap; } .gc-out { margin-top: 8px; }
 .md { max-width: 820px; line-height: 1.6; overflow-wrap: anywhere; } .md h2, .md h3, .md h4, .md h5, .md h6 { margin: 20px 0 8px; } .md h2 { font-size: 20px; border-bottom: 1px solid var(--line); padding-bottom: 5px; } .md h3 { font-size: 17px; } .md h4 { font-size: 15px; }

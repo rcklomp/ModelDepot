@@ -1,4 +1,4 @@
-import { h, api, askToken, copyBtn, emit, errorBox, loading, refreshStatus, setTitle, themePref, toast, tokens } from '../lib.js';
+import { h, adminTokenHelp, api, askToken, emit, errorBox, loading, refreshStatus, setTitle, themePref, toast, tokens } from '../lib.js';
 
 export default async function settings(page) {
   setTitle('Settings');
@@ -23,7 +23,7 @@ export default async function settings(page) {
     const input = h('input', { type: 'password', id: 'tok-' + key, autocomplete: 'new-password', spellcheck: 'false', placeholder: isSet ? 'A token is stored: type a new one to replace it' : 'Paste the token here' });
     return h('section', { class: 'card' }, h('h2', null, title),
       h('p', { class: 'status-line' }, h('span', { class: 'dot ' + (isSet ? 'ok' : '') }), isSet ? (fromEnv ? 'A token is set from the server\'s environment and is used first.' : 'A token is stored.') : 'No token is set.'),
-      h('p', { class: 'muted' }, text, ' The token is stored on the NAS and is never shown again, not even here.'),
+      h('p', { class: 'muted' }, text, ' The token is stored on the server and is never shown again, not even here.'),
       h('form', { class: 'row gap wrap', onsubmit: (e) => { e.preventDefault(); if (input.value.trim()) save({ [key]: input.value.trim() }, 'Token saved'); } },
         h('label', { class: 'sr', for: 'tok-' + key }, title), input, h('button', { class: 'btn primary', type: 'submit' }, 'Save'),
         h('button', { class: 'btn', type: 'button', disabled: !isSet || fromEnv, title: fromEnv ? 'This one comes from the server environment: remove it there' : '', onclick: () => save({ [key]: '' }, 'Token removed') }, 'Clear')));
@@ -38,9 +38,8 @@ export default async function settings(page) {
       const has = !!tokens.admin;
       return h('section', { class: 'card' }, h('h2', null, 'Admin token'),
         h('p', { class: 'status-line' }, h('span', { class: 'dot ' + (has ? 'ok' : '') }), has ? 'This browser has an admin token.' : 'This browser has no admin token yet.'),
-        h('p', null, 'Downloading, deleting and changing settings need the admin token. The server creates it the first time it starts. It is in this file on the server:'),
-        h('p', { class: 'row gap-s wrap' }, h('code', null, s.admin_token_file), copyBtn(s.admin_token_file, { label: 'Copy path' })),
-        h('p', { class: 'muted' }, 'It was also printed once in the container log on that first start. This page asks for it the first time you change something, and keeps it in this browser only.'),
+        h('p', null, 'Downloading, deleting and changing settings need the admin token. This page asks for it the first time you change something, and keeps it in this browser only.'),
+        adminTokenHelp(s.admin_token_file),
         h('div', { class: 'row gap' }, has ? null : h('button', { class: 'btn primary', type: 'button', onclick: async () => { try { await askToken('admin'); toast('Admin token saved in this browser'); draw(s); } catch { /* cancelled */ } } }, 'Enter the admin token'),
           h('button', { class: 'btn', type: 'button', onclick: () => { tokens.clear(); toast('Signed out: the tokens were forgotten by this browser'); draw(s); } }, 'Sign out')),
         h('p', { class: 'muted' }, 'Sign out makes this browser forget the admin token and the read token. Nothing changes on the server.'));
@@ -52,7 +51,7 @@ export default async function settings(page) {
         h('form', { onsubmit: (e) => { e.preventDefault(); save({ download_window: win.value.trim(), max_concurrent: Math.max(1, Math.min(4, parseInt(conc.value, 10) || 1)) }, 'Download settings saved'); } },
           h('div', { class: 'field' }, h('label', { for: 'win' }, 'Download window'), win,
             h('span', { class: 'muted', id: 'win-h' }, 'Downloads only start between these times, as HH:MM-HH:MM on the server clock (for example 01:00-07:00, also across midnight). Empty means any time. Running downloads are not interrupted.')),
-          h('div', { class: 'field' }, h('label', { for: 'conc' }, 'Downloads at a time'), conc, h('span', { class: 'muted' }, '1 to 4. One is kind to a small NAS.')),
+          h('div', { class: 'field' }, h('label', { for: 'conc' }, 'Downloads at a time'), conc, h('span', { class: 'muted' }, '1 to 4. One is the gentlest on a slow computer or connection.')),
           h('button', { class: 'btn primary', type: 'submit' }, 'Save'))),
       adminCard(),
       h('section', { class: 'card' }, h('h2', null, 'Appearance'), h('div', { class: 'field' }, h('label', { for: 'theme' }, 'Theme'), theme)));

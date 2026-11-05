@@ -3,7 +3,7 @@
 | what happens | what you see | what to do |
 |---|---|---|
 | The connection drops mid-download | The job retries with back-off (6 times), resuming each file from where it stopped | Nothing. If it still fails the job shows the reason; Resume continues |
-| The container or NAS restarts during a download | The job comes back as "queued: resumed after a restart" and continues from the partial files in `staging/` | Nothing |
+| The container or the computer restarts during a download | The job comes back as "queued: resumed after a restart" and continues from the partial files in `staging/` | Nothing |
 | Power loss while storing a download | Manifests, refs and blobs are fsync'd before they get their final name; at worst an unpublished download is redone | Resume the job |
 | A shard of a split GGUF is missing upstream | The picker disables that quant ("Incomplete: 1 of 3 parts"); the CLI refuses unless `--allow-incomplete-shards` | Pick another quant |
 | The disk is too small | The download is refused before it starts, with the numbers | Free space (Storage), or pick a smaller quant |

@@ -141,7 +141,7 @@ export function tabs(items, current, onselect, label) {
 
 export async function copyText(text) {
   try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch { /* fall through */ }
-  // The NAS is usually reached over plain http, where the async clipboard API is not available.
+  // A server on the LAN is usually reached over plain http, where the async clipboard API is not available.
   const ta = h('textarea', { 'aria-hidden': 'true', style: { position: 'fixed', top: '0', left: '0', opacity: '0' } });
   ta.value = text;
   document.body.append(ta);
@@ -168,6 +168,14 @@ export function copyBtn(text, { label = 'Copy', small = true, title } = {}) {
 /** A block of code or commands with a Copy button. */
 export function codeBlock(text, title) {
   return h('div', { class: 'codeblock' }, title && h('div', { class: 'codeblock-h' }, title), h('pre', null, h('code', null, text)), copyBtn(text, { label: 'Copy' }));
+}
+
+/** How to read the admin token. `file` is the server's own path (inside the container), which means nothing on the computer that runs Docker. */
+export function adminTokenHelp(file = '/data/config/admin-token') {
+  return h('div', { class: 'token-help' },
+    h('p', null, 'The server made the admin token when it first started, and keeps it in the file ', h('code', null, file), ' inside its container. On the computer that runs ModelDepot, show it with:'),
+    codeBlock('docker exec modeldepot cat ' + file),
+    h('p', { class: 'muted' }, '"modeldepot" is the container\'s name (docker ps lists it); put sudo in front if Docker says "permission denied". The same file is config/admin-token in the data folder (DATA_DIR in .env, or the folder data next to docker-compose.yml; on Linux only root can read it). The token is not in the container log. If MIRROR_ADMIN_TOKEN is set in .env, that value is the token and there is no file.'));
 }
 
 // ---------------------------------------------------------------- toasts and dialogs
@@ -243,7 +251,7 @@ export async function api(path, { method = 'GET', body, retry = true } = {}) {
     res = await fetch('/api/hub' + path, { method, headers: { ...bearer(read ? tokens.read || tokens.admin : tokens.admin), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
       body: body !== undefined ? JSON.stringify(body) : undefined });
   } catch {
-    throw new ApiError(0, 'Cannot reach the server. Is the NAS on, and was this page opened from it?');
+    throw new ApiError(0, 'Cannot reach the server. Is the computer ModelDepot runs on switched on, and was this page opened from it?');
   }
   if (res.status === 401 && retry) { await askToken(read ? 'read' : 'admin'); return api(path, { method, body, retry: false }); }
   let data = null;
@@ -263,18 +271,18 @@ async function tokenDialog(kind) {
   const admin = kind === 'admin';
   const err = h('p', { class: 'err', role: 'alert', hidden: true });
   const input = h('input', { type: 'password', autocomplete: 'off', name: 'token', id: 'tok-in', required: true, spellcheck: 'false' });
-  const where = h('code', null, 'the admin-token file on the server');
+  const help = h('div', null, admin ? adminTokenHelp() : null);
   const save = h('button', { class: 'btn primary', value: 'ok' }, 'Check and save');
   const form = h('form', { method: 'dialog' },
     h('h2', { id: 'dlg-t' }, admin ? 'Admin token needed' : 'Access token needed'),
     h('div', { class: 'modal-body' },
       h('p', null, admin ? 'Changes (downloading, deleting, settings) need the admin token.' : 'This library asks for a read token before it shows anything. Ask whoever runs this server for it (the server calls it MIRROR_AUTH_TOKEN).'),
-      admin && h('p', { class: 'muted' }, 'It is stored in ', where, '. Settings shows the path, and the server printed it once in the container log on its first start.'),
+      admin && help,
       h('label', { for: 'tok-in' }, admin ? 'Admin token' : 'Read token'), input, err),
     h('div', { class: 'modal-actions' }, cancelBtn(), save));
   const dlg = h('dialog', { class: 'modal', 'aria-labelledby': 'dlg-t' }, form);
   if (admin) fetch('/api/hub/settings', { headers: tokens.read || tokens.admin ? { Authorization: 'Bearer ' + (tokens.read || tokens.admin) } : {} })
-    .then((r) => r.json()).then((s) => { if (s.admin_token_file) where.textContent = s.admin_token_file; }).catch(() => {});
+    .then((r) => r.json()).then((s) => { if (s.admin_token_file) help.replaceChildren(adminTokenHelp(s.admin_token_file)); }).catch(() => {});
   let good = false;
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
