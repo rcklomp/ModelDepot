@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Build the ModelDepot image for the NAS on THIS machine, test it, and save it as one file to copy to the NAS.
 #
-#   cd ~/Projects/LLM_repo   # the folder that contains the Dockerfile (on a fresh clone: ModelDepot)
-#   scripts/build-image.sh   # works from any folder if you give its full path
+#   git clone http://klompnas3971.lan:3000/ronald/ModelDepot.git && cd ModelDepot     # the folder git creates; it holds the Dockerfile
+#   scripts/build-image.sh
 #
 # It checks everything first and says in plain words what is wrong, instead of failing somewhere in the middle of a build.
 # Result: dist/modeldepot-<version>.tar.gz (the image for linux/amd64, the NAS's CPU). Nothing is sent anywhere.

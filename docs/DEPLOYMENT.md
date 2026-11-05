@@ -36,41 +36,46 @@ cp .env.example .env && nano .env            # set DATA_DIR=/volume1/docker/mode
 docker compose up -d --build
 ```
 
-**B. Build on your Mac (or any machine with Docker) and copy the image to the NAS** (no build tools needed on the NAS). Do these steps in this order, in Terminal.
+**B. Build the image on your own computer and copy it to the NAS** (no build tools needed on the NAS). This starts from nothing: follow the steps in order, in a Terminal window, and type each command exactly as written.
 
-1. **Start Docker Desktop and wait until it is ready.** Type `open -a Docker`. It is ready when `docker info` prints a line that starts with `Server:`. That takes 1-2 minutes. Until then every `docker` command fails.
-2. **Go into the folder that contains the code.** Type this, then check:
+**What you need first:** [Docker Desktop](https://www.docker.com/products/docker-desktop/) and Git installed on your computer; an internet connection; on the NAS, Docker and the ssh service switched on (DSM: Control Panel > Terminal & SNMP > Enable SSH service).
+
+1. **Start Docker Desktop and wait until it is ready.** On a Mac type `open -a Docker`; on Windows or Linux start the Docker Desktop app. It is ready when this command prints a line that starts with `Server:` (it takes 1-2 minutes; until then every `docker` command fails):
    ```bash
-   cd ~/Projects/LLM_repo        # the owner's Mac: the project kept this old folder name (it is the same code as ModelDepot on Gitea)
-   ls Dockerfile                 # must print:  Dockerfile      ("No such file" = wrong folder; see the table below)
-   git pull                      # get the latest version
+   docker info
    ```
-   The folder is the one with a file called `Dockerfile` in it. `docker build ... .` ends in a dot: that dot means "the folder I am in now", so running it from `~/Projects` or anywhere else fails. On a machine that has no copy yet: `git clone http://klompnas3971.lan:3000/ronald/ModelDepot.git` and then `cd ModelDepot` (if the Mac cannot find `klompnas3971.lan`, use the NAS's IP address instead).
-3. **Build:**
+2. **Download the code.** This creates a new folder called `ModelDepot` inside the folder your Terminal is in now (a Terminal opens in your home folder; that is fine). Then go into the new folder and check that you are in the right place:
+   ```bash
+   git clone http://klompnas3971.lan:3000/ronald/ModelDepot.git
+   cd ModelDepot
+   ls Dockerfile
+   ```
+   The last command must print `Dockerfile`. **Every command from here on is typed inside this `ModelDepot` folder.** (If `git` cannot find `klompnas3971.lan`, use the NAS's IP address in its place.)
+3. **Build the image:**
    ```bash
    scripts/build-image.sh
    ```
-   It checks the machine first and stops with a plain sentence when something is missing (Docker not running, no disk space). Then it builds the image for the NAS's CPU (linux/amd64), **starts it once and asks it which version it is**, and saves it as `dist/modeldepot-<version>.tar.gz` (about 55 MB). On a Mac with an Apple chip the build runs under emulation and can take 5-15 minutes the first time; it looks stuck at `pip install`, it is not. At the end it prints the NAS commands below with the real file name filled in.
-4. **Copy to the NAS.** In the same Terminal, in the same folder. `<nas-user>` is the user name you log in to the NAS with, `<nas>` is its address (`klompnas3971.lan` or the IP address), and `<version>` is the number in the file name the script just printed. First create the folder `/volume1/docker/modeldepot-app` on the NAS (File Station, or `mkdir` over ssh). Copy `.env.example` to `.env` and set `DATA_DIR=/volume1/docker/modeldepot` in it first.
+   It checks your computer first and stops with a plain sentence when something is missing (Docker not running, no disk space). Then it builds the image for the NAS's CPU (linux/amd64), **starts it once and asks it which version it is**, and saves it as `dist/modeldepot-<version>.tar.gz` (about 55 MB). On a Mac with an Apple chip the build runs under emulation and can take 5-15 minutes the first time; it looks stuck at `pip install`, it is not. At the end it prints the commands for steps 4 and 5 with the real file name filled in.
+4. **Copy it to the NAS.** `<nas-user>` is the user name you log in to the NAS with, `<nas>` is the NAS's address (`klompnas3971.lan` or its IP address), `<version>` is the number in the file name the script printed. Create the folder `/volume1/docker/modeldepot-app` on the NAS first (File Station, or `mkdir` over ssh). Copy `.env.example` to `.env` and set `DATA_DIR=/volume1/docker/modeldepot` in it. Then, still in the `ModelDepot` folder on your computer:
    ```bash
    scp dist/modeldepot-<version>.tar.gz docker-compose.yml .env <nas-user>@<nas>:/volume1/docker/modeldepot-app/
    ```
-5. **Load and start it on the NAS.**
+5. **Load and start it on the NAS:**
    ```bash
    ssh <nas-user>@<nas>
    cd /volume1/docker/modeldepot-app
    sudo docker load < modeldepot-<version>.tar.gz       # Synology: Docker needs root. If "docker: command not found", try /usr/local/bin/docker
    sudo docker-compose up -d                            # the DS713+ has docker-compose with a dash (see above)
    ```
-6. **Check it:** open the GUI; the footer (bottom right) shows `Version <version>`. Not tested by the author on this NAS: steps 4-5.
+6. **Check it:** open the GUI (below). The footer (bottom right) shows `Version <version>`. Steps 4 and 5 were not tested by the author on this NAS.
 
 **If something goes wrong**
 
 | What you see | What it means | What to do |
 |---|---|---|
-| `ERROR: failed to build: failed to solve: failed to read dockerfile: open Dockerfile: no such file or directory` (also: `ls Dockerfile` says "No such file") | you are not in the folder with the code; the dot at the end of the command means "this folder" | `cd ~/Projects/LLM_repo` (step 2), then build again |
+| `ERROR: failed to build: failed to solve: failed to read dockerfile: open Dockerfile: no such file or directory`, or `ls Dockerfile` says "No such file" | the Terminal is not in the `ModelDepot` folder; the dot at the end of a `docker build ... .` command means "this folder" | `cd` into the folder that `git clone` created (step 2), then try again |
 | `docker: command not found` | Docker is not installed | Install Docker Desktop, start it |
-| `Cannot connect to the Docker daemon` | Docker Desktop is not running (or still starting) | `open -a Docker`; wait until `docker info` shows `Server:` |
+| `Cannot connect to the Docker daemon` | Docker Desktop is not running, or still starting | Start it (step 1) and wait until `docker info` shows `Server:` |
 | Docker Desktop is open but the daemon never answers | its virtual machine did not start | Quit Docker Desktop completely (menu bar whale > Quit) and open it again |
 | `exec format error` or `qemu: uncaught target signal` (Apple chip) | the amd64 emulation is not working | Docker Desktop > Settings > General > turn on "Use Rosetta for x86_64/amd64 emulation", Apply, build again |
 | `could not resolve host`, timeouts, TLS errors | no internet, a VPN or a proxy in the way | Try without the VPN; the build needs Docker Hub and PyPI |
