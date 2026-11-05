@@ -64,7 +64,8 @@ export function buildPicker(d, ctx) {
     civ ? null : versionField(ctx.version, ctx.onVersion),
     needToken ? h('div', { class: 'callout warn', role: 'note' }, icon('lock', 15), h('span', null,
       civ ? 'Civitai needs an API key before it lets you download. ' : 'This repository is gated: Hugging Face only lets an approved account download it. ',
-      h('a', { href: '#/settings' }, civ ? 'Add a Civitai key in Settings' : 'Add a Hugging Face token in Settings'), '.')) : null);
+      h('a', { href: '#/settings' }, civ ? 'Add a Civitai key in Settings' : 'Add a Hugging Face token in Settings'), '.')) : null,
+    d.download_blocked ? h('div', { class: 'callout warn', role: 'note' }, icon('warn', 15), h('span', null, d.download_blocked)) : null);
 
   // ---- quick choices
   const quickBtns = quickOpts.map((q) => {

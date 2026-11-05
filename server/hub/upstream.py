@@ -226,7 +226,13 @@ def civitai_describe(*, version_id: int, token: str = "") -> dict:
               "format": (f.get("metadata") or {}).get("format", "")} for f in body.get("files") or []]
     opts = [_opt(f"file:{f['path']}", f["path"], [f], f"{f['type']} {f['format']}".strip(), file_type=f["type"], file_format=f["format"])
             for f in files]
+    # What the creator allows: usageControl is 'Download' for a file anyone may download; anything else (for example 'ExternalGeneration')
+    # means it is for use on Civitai only, and Civitai answers a download with 401 "the creator ... has disabled downloads on this file".
+    use = body.get("usageControl")
+    blocked = (f"The creator of this version has not allowed downloads: Civitai lists its use as '{use}' (on Civitai only). "
+               "Civitai will most likely refuse the download.") if use and use != "Download" else ""
     return {"source": "civitai", "type": "model", "id": str(version_id), "revision": str(version_id), "commit": str(version_id),
+            "download_blocked": blocked,
             "gated": False, "license": None, "name": (body.get("model") or {}).get("name", ""),
             "groups": [{"key": "files", "title": "Files", "exclusive": False, "options": opts}] if len(opts) > 1 else [],
             "quick": [_opt("all", "All files of this version", [{"path": f["path"], "size": f["size"]} for f in files])],

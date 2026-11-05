@@ -143,7 +143,8 @@ A model that is not in the library gives a 404 and shows up in the GUI's **Wante
 ## Troubleshooting
 
 - **`Permission denied` writing to the data folder:** the folder belongs to another user than the container's (root). In `docker-compose.yml` set `user: "<uid>:<gid>"` (the numbers of the folder's owner: `id <user>`).
-- **A Civitai download fails with `HTTP 403` right at the start** (versions before 0.2.4): Civitai's firewall refused the server's request because it did not name itself. Update the image (section 5) and retry. In later versions the message says what Civitai answered: 401 = the API key (Settings) was not accepted, 403 = Civitai refused it, 404 = no such version.
+- **A Civitai download fails with `HTTP 403` right at the start** (versions before 0.2.4): Civitai's firewall refused the server's request because it did not name itself. Update the image (section 5) and retry.
+- **A Civitai download fails with `HTTP 401`:** the message carries Civitai's own words. "requires you to be logged in" = the API key (Settings) is missing or was not accepted. "The creator ... has disabled downloads on this file" = the creator allows that file to be used on Civitai only; no key changes that, and the Download page warns about it before you queue it.
 - **Download window never opens:** the container's clock zone is UTC unless `TZ` is set in `.env`.
 - **A model downloads but the engine cannot find it:** the engine must use the same `HF_ENDPOINT`; `curl -sI http://<depot-host>:8090/<org>/<name>/resolve/main/config.json` should answer 200.
 - **`Operation not permitted` in the logs on an old system:** the Docker there predates the image's glibc. In `docker-compose.yml` uncomment `security_opt: seccomp:unconfined`.

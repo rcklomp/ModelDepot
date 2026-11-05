@@ -27,6 +27,7 @@ Design:
 from __future__ import annotations
 
 import hashlib
+import json
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -89,7 +90,7 @@ def fetch(version_id: int, staging_dir: Path, *, token: str,
     try:
         meta = _get_json(meta_url, token=token)
     except urllib.error.HTTPError as exc:
-        raise CivitaiSourceError(f"could not fetch version {version_id}: {_http_error_text(exc.code)}") from exc
+        raise CivitaiSourceError(f"could not fetch version {version_id}: {_http_error_text(exc.code, _civitai_says(exc))}") from exc
     except Exception as exc:
         raise CivitaiSourceError(f"could not fetch version {version_id}: {exc}") from exc
 
@@ -130,7 +131,7 @@ def fetch(version_id: int, staging_dir: Path, *, token: str,
         try:
             _download_following_redirects(download_url, local_path, token=token)
         except urllib.error.HTTPError as exc:
-            raise CivitaiSourceError(f"could not download {name}: {_http_error_text(exc.code)}") from exc
+            raise CivitaiSourceError(f"could not download {name}: {_http_error_text(exc.code, _civitai_says(exc))}") from exc
         except Exception as exc:
             raise CivitaiSourceError(
                 f"could not download {name} from {download_url}: {exc}"
@@ -219,7 +220,20 @@ def civitai_source_url(model_id: int, version_id: int) -> str:
 
 # ---- internals -------------------------------------------------------
 
-def _http_error_text(code: int) -> str:
+def _civitai_says(exc: urllib.error.HTTPError) -> str:
+    """The message Civitai puts in the body of an error answer, for example 'The creator of this asset has disabled downloads on this file'."""
+    try:
+        msg = json.loads(exc.read().decode("utf-8", "replace")).get("message")
+    except Exception:
+        return ""
+    return msg.strip()[:300] if isinstance(msg, str) else ""
+
+
+def _http_error_text(code: int, said: str = "") -> str:
+    """What to tell the user about an HTTP error from Civitai. Civitai's own words come first: a 401 is not always about the key."""
+    if said:
+        hint = " Check the API key under Settings." if code == 401 and "disabled" not in said.lower() else ""
+        return f"Civitai answered HTTP {code}: {said}.{hint}".replace("..", ".")
     if code == 401:
         return "HTTP 401: Civitai did not accept the API key (check it under Settings)"
     if code == 403:

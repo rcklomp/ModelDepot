@@ -273,3 +273,28 @@ def test_a_refused_download_is_explained_too(servers, tmp_path: Path):
     with pytest.raises(civitai_source.CivitaiSourceError) as e:
         civitai_source.fetch(5, tmp_path / "s", token="t", api_base=srv.url)
     assert "HTTP 401" in str(e.value) and "API key" in str(e.value)
+
+
+def _download_refused_with(servers, tmp_path: Path, message: str):
+    def api(path, headers):
+        if path.startswith("/api/v1/model-versions/"):
+            meta = _fake_metadata(5, [{"name": "l.zip", "type": "Training Data", "format": "Other", "sizeKB": 1,
+                                       "downloadUrl": f"http://{headers['Host']}/api/download/models/5", "hashes": {}}])
+            return 200, {"Content-Type": "application/json"}, json.dumps(meta).encode()
+        return 401, {"Content-Type": "application/json"}, json.dumps({"error": "Unauthorized", "message": message}).encode()
+    srv = servers(api)
+    with pytest.raises(civitai_source.CivitaiSourceError) as e:
+        civitai_source.fetch(5, tmp_path / "s", token="t", api_base=srv.url)
+    return str(e.value)
+
+
+def test_a_401_because_the_creator_disabled_downloads_does_not_blame_the_key(servers, tmp_path: Path):
+    text = _download_refused_with(servers, tmp_path, "The creator of this asset has disabled downloads on this file")
+    assert "The creator of this asset has disabled downloads on this file" in text
+    assert "API key" not in text
+
+
+def test_a_401_because_a_login_is_needed_points_at_the_key(servers, tmp_path: Path):
+    text = _download_refused_with(servers, tmp_path, "The creator of this asset requires you to be logged in to download it")
+    assert "requires you to be logged in" in text and "API key" in text
+    assert ".." not in text
