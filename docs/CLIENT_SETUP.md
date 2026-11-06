@@ -78,6 +78,9 @@ hf download mistralai/Mistral-7B-Instruct-v0.2 \
   --local-dir ./mistral
 ```
 
+`--local-dir` puts plain files in a folder you choose, which is what an app that asks you for a model file needs. Without it the files go into Hugging Face's cache folder
+(`~/.cache/huggingface`), which is meant for programs. Without a terminal: the repository page in the GUI has a Download button on every file and *Download all as .zip*.
+
 ---
 
 ## Ollama

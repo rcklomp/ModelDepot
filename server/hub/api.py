@@ -9,15 +9,16 @@ from __future__ import annotations
 import hmac
 import shutil
 import time
+import urllib.parse
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from .. import __version__
 from ..locks import StoreBusy
-from ..repository import RepositoryNotFound
+from ..repository import FileNotFound, RepositoryNotFound, RevisionNotFound
 from ..storage import core_repo_id
-from . import library, upstream
+from . import export, library, upstream
 
 
 class JobSpec(BaseModel):
@@ -110,6 +111,46 @@ def create_router(ctx) -> APIRouter:
         if not d:
             raise HTTPException(404, "not in the library")
         return d
+
+    # ---- taking files out (see export.py) -------------------------------------
+    def export_target(type: str, id: str, rev: str) -> tuple[str, str]:
+        core = core_repo_id(type, id)
+        try:
+            commit = ctx.repo.resolve_ref(core, rev) if rev else library._latest_commit(ctx.repo, core)
+        except (RepositoryNotFound, RevisionNotFound):
+            commit = None
+        if not commit:
+            raise HTTPException(404, "not in the library")
+        return core, commit
+
+    @router.get("/archive", dependencies=R)
+    def archive(type: str = "model", id: str = "", rev: str = ""):
+        core, commit = export_target(type, id, rev)
+        return export.archive_response(ctx.repo, core, commit)
+
+    @router.get("/download-link", dependencies=R)
+    def download_link(type: str = "model", id: str = "", rev: str = "", path: str | None = None):
+        """A short-lived link for one file (`path`) or, without it, the whole revision as a .zip: for a browser that cannot send the
+        read token along with a link. Asking for it needs the token; the link itself does not."""
+        core, commit = export_target(type, id, rev)
+        if path is not None:
+            try:
+                ctx.repo.get_file(core, commit, path)
+            except FileNotFound:
+                raise HTTPException(404, f"{path} is not in this repository")
+        name = path.rsplit("/", 1)[-1] if path is not None else export.last_segment(core) + ".zip"
+        ticket = export.make_ticket(ctx.admin_token, core, commit, path)
+        return {"url": f"/api/hub/get/{ticket}/{urllib.parse.quote(name, safe='')}", "name": name, "expires_in": export.TICKET_SECONDS}
+
+    @router.get("/get/{ticket}/{name}")
+    def get_by_link(ticket: str, name: str, request: Request):
+        try:
+            t = export.read_ticket(ctx.admin_token, ticket)
+        except export.TicketError as exc:
+            raise HTTPException(403, str(exc))
+        if t["p"] is None:
+            return export.archive_response(ctx.repo, t["r"], t["c"])
+        return export.file_response(ctx.repo, t["r"], t["c"], t["p"], request)
 
     @router.get("/repo/delete-preview", dependencies=R)
     def delete_preview(type: str = "model", id: str = ""):

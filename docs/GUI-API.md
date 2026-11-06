@@ -26,6 +26,19 @@ Errors are `{"detail": "<a sentence meant for the user>"}` with 400 (bad request
 **Job**: `{id, kind:"download"\|"verify", label, status: queued\|running\|paused\|done\|failed, phase: resolving\|downloading\|storing\|hashing, created, started, finished,
 bytes_total, bytes_done, speed_bps, eta_s, files_total, files_done, message, note, result, log[], spec}`. A queued job's `note` says why it waits (download window, another download).
 
+## Taking files out (`/api/hub/archive`, `/download-link`, `/get/...`)
+
+For the browser's Download buttons. One file needs no endpoint of its own: it is the Hub-compatible `GET /<org>/<name>/resolve/<commit>/<path>` (`/datasets/...` for a dataset), which a plain link can
+open. A **revision as one .zip** and **links for a server that asks for a read token** (a browser cannot send a header with a link) are these:
+
+| endpoint | purpose |
+|---|---|
+| `GET /archive?type=&id=&rev=` | every file of the revision (`rev` = a commit or reference; empty = the current one) as one `.zip`, inside a folder named after the repository. Built while it is sent (files are stored, not compressed; no temporary file; chunked, so no `Content-Length`); zip64 where a file needs it, so a revision over 4 GB works. 404 unknown repository or revision, or no files; 409 a file is missing from the store |
+| `GET /download-link?type=&id=&rev=&path=` | `{url, name, expires_in}`: a link good for ten minutes for that one file, or without `path` for the archive. Asking for it needs the read token (the same as any read); the link itself carries no token |
+| `GET /get/<ticket>/<name>` | what the link opens: the file (with `Range`/`If-Range`, so a browser can resume) or the archive, as `Content-Disposition: attachment`. No header needed. 403 when the link was altered, is from another server or has expired |
+
+A link is signed (HMAC-SHA256) with a key derived from the admin token; nothing is stored, and it cannot be used for another file, another revision or after its ten minutes.
+
 ## Web upload (`/api/hub/upload/...`, all admin)
 
 For the browser's upload screen. Files are uploaded one request each into a **session** (a name the client makes up: 1-64 letters, digits, `-`, `_`), then the

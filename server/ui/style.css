@@ -106,9 +106,10 @@ a.badge:hover { text-decoration: none; filter: brightness(1.15); }
 .back { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); margin-bottom: 8px; } .back:hover { color: var(--text); text-decoration: none; }
 .repo-head { margin-bottom: 14px; } .repo-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; } .repo-title h1 { overflow-wrap: anywhere; font-size: 22px; }
 .meta { display: flex; flex-wrap: wrap; gap: 6px 28px; margin: 0; } .meta-i { display: flex; flex-direction: column; } .meta dd { margin: 0; font-weight: 550; display: flex; align-items: center; gap: 4px; }
-.files, .rev-list { overflow: hidden; } .frow { display: grid; grid-template-columns: minmax(0, 1fr) 90px 170px; gap: 12px; align-items: center; padding: 6px 14px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.files, .rev-list { overflow: hidden; } .frow { display: grid; grid-template-columns: minmax(0, 1fr) 90px 170px 112px; gap: 12px; align-items: center; padding: 6px 14px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .frow.head { border-top: 0; background: var(--panel2); } .frow .path { font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; } .dir { color: var(--muted); } .sha { display: flex; align-items: center; gap: 6px; }
 .frow.pick { grid-template-columns: 18px minmax(0, 1fr) 80px; cursor: pointer; padding: 4px 10px; } .frow.pick:hover { background: var(--panel2); } .files > .btn { margin: 10px 14px; }
+.use-card .row { margin-bottom: 10px; } .dl-all .btn { white-space: nowrap; } .frow .btn.sm { white-space: nowrap; }
 .rev { display: flex; align-items: center; gap: 8px; padding: 9px 14px; flex-wrap: wrap; } .rev + .rev { border-top: 1px solid var(--line); } .use { max-width: 820px; }
 .codeblock { position: relative; margin-bottom: 14px; border-radius: 9px; } .codeblock-h { padding: 7px 90px 7px 12px; font-size: 12px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); }
 .codeblock pre { margin: 0; padding: 10px 12px; overflow-x: auto; line-height: 1.55; }
@@ -169,7 +170,7 @@ a.badge:hover { text-decoration: none; filter: brightness(1.15); }
 .status-line { display: flex; align-items: center; gap: 8px; font-weight: 550; } .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); } .dot.ok { background: var(--ok); }
 
 /* narrow screens */
-@media (max-width: 1000px) { .lrow { grid-template-columns: minmax(0, 1fr) 84px 78px 100px; } .lrow > :nth-child(2), .lrow > :nth-child(6) { display: none; } .frow { grid-template-columns: minmax(0, 1fr) 80px 150px; } }
+@media (max-width: 1000px) { .lrow { grid-template-columns: minmax(0, 1fr) 84px 78px 100px; } .lrow > :nth-child(2), .lrow > :nth-child(6) { display: none; } .frow { grid-template-columns: minmax(0, 1fr) 80px 150px 112px; } }
 @media (max-width: 900px) {
   #app { grid-template-columns: 54px minmax(0, 1fr); } .nav-label, .brand span, .nav-count, .sb.path { display: none; } .brand { padding: 0 16px; } #side nav a { justify-content: center; padding: 9px; position: relative; }
   .nav-badge { position: absolute; top: 1px; right: 1px; font-size: 10px; padding: 0 5px; min-width: 16px; }
@@ -180,6 +181,6 @@ a.badge:hover { text-decoration: none; filter: brightness(1.15); }
   #side { flex-direction: row; align-items: center; border-right: 0; border-bottom: 1px solid var(--line); } .brand { height: 44px; padding: 0 8px 0 12px; }
   #side nav { flex-direction: row; padding: 4px; overflow-x: auto; flex: 1; } #side nav a { padding: 8px 11px; } #top { padding: 0 10px; } .xfer { font-size: 12px; padding: 4px 8px; }
   #statusbar { flex-wrap: wrap; gap: 4px 14px; padding: 5px 10px; white-space: normal; } .lrow { grid-template-columns: minmax(0, 1fr) 70px; row-gap: 2px; } .lrow > :nth-child(n+4), .lrow.head { display: none; }
-  .frow { grid-template-columns: minmax(0, 1fr) 70px; } .frow .sha, .frow.head > :nth-child(3) { display: none; } .dz-row { flex-direction: column; align-items: flex-start; } .meta { gap: 6px 18px; }
+  .frow { grid-template-columns: minmax(0, 1fr) 70px 38px; } .frow .sha, .frow.head > :nth-child(3), .frow .dl-label { display: none; } .frow .btn.sm { padding: 2px 6px; } .dz-row { flex-direction: column; align-items: flex-start; } .meta { gap: 6px 18px; }
 }
 @media (prefers-reduced-motion: reduce) { .spinner, .progress.indet .fill { animation: none; } * { scroll-behavior: auto !important; transition: none !important; } }

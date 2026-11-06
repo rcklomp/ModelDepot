@@ -38,6 +38,33 @@ export default async function repo(page, route) {
   const panel = h('div', { class: 'tab-panel', role: 'tabpanel' });
   let currentRev = latest.commit;
 
+  // ---- taking files out: plain downloads from the browser
+  const enc = (p) => p.split('/').map(encodeURIComponent).join('/');
+  const locked = !!(status && status.read_token_required);
+  const resolveBase = `/${type === 'dataset' ? 'datasets/' : ''}${enc(id)}/resolve/`;
+  const zipName = id.split('/').pop() + '.zip';
+  /** One file (`path`) or, without a path, the whole revision as a .zip. A real link, so the browser's own menu, "Save link as" and resuming work;
+   *  a server that asks for a read token cannot be reached by a link, so the button asks for a short-lived link first. */
+  function downloadControl({ path, rev, label, cls = 'btn sm', title }) {
+    const name = path ? path.slice(path.lastIndexOf('/') + 1) : zipName;
+    const inner = [icon('download', 14), label ? h('span', { class: 'dl-label' }, label) : null];
+    if (!locked) {
+      return h('a', { class: cls, href: path ? `${resolveBase}${rev}/${enc(path)}` : '/api/hub/archive?' + qs({ type, id, rev }), download: name,
+        title: title || `Save ${name} on this computer`, 'aria-label': path ? `Download ${name}` : null }, ...inner);
+    }
+    const b = h('button', { type: 'button', class: cls, title: title || `Save ${name} on this computer`, 'aria-label': path ? `Download ${name}` : null, onclick: async () => {
+      b.disabled = true;
+      try {
+        const r = await api('/download-link?' + qs({ type, id, rev, path }));
+        const a = h('a', { href: r.url, download: r.name });
+        document.body.append(a);
+        a.click();
+        a.remove();
+      } catch (e) { toast(e.detail || e.message, { kind: 'error' }); } finally { b.disabled = false; }
+    } }, ...inner);
+    return b;
+  }
+
   // ---- Files
   function filesPanel() {
     const wrap = h('div');
@@ -45,26 +72,30 @@ export default async function repo(page, route) {
     const revSel = d.revisions.length > 1 ? h('select', { 'aria-label': 'Revision', onchange: () => { currentRev = revSel.value; draw(); } },
       d.revisions.map((r) => h('option', { value: r.commit, selected: r.commit === currentRev }, `${r.commit.slice(0, 8)} · ${date(r.fetched_at)}${r.commit === d.commit ? ' (current)' : ''}`))) : null;
     const list = h('div', { class: 'files' });
+    const all = h('span', { class: 'dl-all' });
     let showAll = false;
     function draw() {
       const rev = d.revisions.find((r) => r.commit === currentRev) || latest;
       const q = filter.value.trim().toLowerCase();
       const rows = rev.files.filter((f) => !q || f.path.toLowerCase().includes(q)).sort((a, b) => a.path.localeCompare(b.path));
       list.replaceChildren();
+      all.replaceChildren(...(rev.files.length ? [downloadControl({ rev: rev.commit, cls: 'btn primary', label: `Download all as .zip · ${bytes(rev.files.reduce((a, f) => a + f.size, 0))}`,
+        title: `One ${zipName} with every file of this revision, in a folder named ${zipName.replace(/\.zip$/, '')}` })] : []));
       if (!rows.length) { list.append(h('p', { class: 'muted pad' }, q ? `No file name contains “${filter.value.trim()}”.` : 'This revision has no files.')); return; }
-      list.append(h('div', { class: 'frow head', 'aria-hidden': 'true' }, h('span', null, `Path (${plural(rows.length, 'file')})`), h('span', { class: 'r' }, 'Size'), h('span', null, 'SHA-256')));
+      list.append(h('div', { class: 'frow head', 'aria-hidden': 'true' }, h('span', null, `Path (${plural(rows.length, 'file')})`), h('span', { class: 'r' }, 'Size'), h('span', null, 'SHA-256'), h('span')));
       for (const f of showAll ? rows : rows.slice(0, SHOW)) {
         const cut = f.path.lastIndexOf('/');
         list.append(h('div', { class: 'frow' },
           h('span', { class: 'path' }, cut >= 0 ? h('span', { class: 'dir' }, f.path.slice(0, cut + 1)) : null, f.path.slice(cut + 1)),
           h('span', { class: 'r', 'data-l': 'Size' }, bytes(f.size)),
-          h('span', { class: 'sha' }, h('code', { title: f.sha256 }, f.sha256.slice(0, 12)), copyBtn(f.sha256, { label: '', title: 'Copy the full SHA-256' }))));
+          h('span', { class: 'sha' }, h('code', { title: f.sha256 }, f.sha256.slice(0, 12)), copyBtn(f.sha256, { label: '', title: 'Copy the full SHA-256' })),
+          h('span', { class: 'r' }, downloadControl({ path: f.path, rev: rev.commit, label: 'Download' }))));
       }
       if (!showAll && rows.length > SHOW) list.append(h('button', { class: 'btn', type: 'button', onclick: () => { showAll = true; draw(); } }, `Show all ${rows.length} files`));
     }
     filter.addEventListener('input', debounce(draw, 120));
     draw();
-    wrap.append(h('div', { class: 'toolbar' }, filter, revSel), list);
+    wrap.append(h('div', { class: 'toolbar' }, filter, revSel, h('span', { class: 'grow' }), all), list);
     return wrap;
   }
 
@@ -102,18 +133,28 @@ export default async function repo(page, route) {
 
   // ---- Use
   function usePanel() {
-    const o = origin(), pub = id, ds = type === 'dataset';
+    const o = origin(), pub = id, ds = type === 'dataset', name = id.split('/').pop();
     const env = [`export HF_ENDPOINT=${o}`, 'export HF_HUB_DISABLE_XET=1'];
-    if (status && status.read_token_required) env.push('export HF_TOKEN=<read token>');
+    if (locked) env.push('export HF_TOKEN=<read token>');
     const gguf = latest.files.map((f) => f.path).filter((p) => /\.gguf$/i.test(p) && !/(^|\/)mmproj/i.test(p)).sort()[0];
-    const enc = (p) => p.split('/').map(encodeURIComponent).join('/');
+    const total = latest.files.reduce((a, f) => a + f.size, 0);
+    const section = (title, ...kids) => h('section', { class: 'card use-card' }, h('h2', null, title), ...kids);
     return h('div', { class: 'use' },
-      h('p', { class: 'muted' }, 'Run these on any machine on your network. Nothing is fetched from the internet: the files come from this server.'),
-      codeBlock(env.join('\n'), 'Point the tools at this server (once per terminal)'),
-      status && status.read_token_required ? h('p', { class: 'muted' }, 'This server asks for a read token: replace ', h('code', null, '<read token>'), ' with it.') : null,
-      codeBlock(`hf download ${pub}${ds ? ' --repo-type dataset' : ''}`, 'Download with the command line'),
-      codeBlock(ds ? `from datasets import load_dataset\n\nds = load_dataset("${pub}")` : `from transformers import AutoModel\n\nmodel = AutoModel.from_pretrained("${pub}")`, 'Or use it from Python'),
-      gguf ? codeBlock(`llama-server --model-url ${o}/${enc(pub)}/resolve/main/${enc(gguf)}`, 'llama.cpp (first GGUF file in this repository)') : null);
+      section('Save the files on this computer',
+        h('p', null, 'For an app that loads a model from a file (Draw Things, ComfyUI, LM Studio and the like): download the files here, then import them in that app from disk.'),
+        h('div', { class: 'row gap wrap' },
+          latest.files.length ? downloadControl({ rev: latest.commit, cls: 'btn primary', label: `Download all as .zip · ${bytes(total)}` }) : null,
+          h('button', { class: 'btn', type: 'button', onclick: () => tabBar.querySelector('[data-key=files]').click() }, 'Pick single files')),
+        h('p', { class: 'muted' }, `Each file keeps its real name and goes to the browser's Downloads folder. The .zip is one file holding a folder called ${name}: open it, then take the file you need.`)),
+      section('In a terminal, on any computer on your network',
+        h('p', { class: 'muted' }, 'Needs the Hugging Face command line (pip install -U "huggingface_hub[cli]"). Nothing is fetched from the internet: the files come from this server.'),
+        codeBlock(env.join('\n'), 'Point the tools at this server (once per terminal)'),
+        locked ? h('p', { class: 'muted' }, 'This server asks for a read token: replace ', h('code', null, '<read token>'), ' with it.') : null,
+        codeBlock(`hf download ${pub}${ds ? ' --repo-type dataset' : ''} --local-dir ./${name}`, `Plain files in a folder you choose (here ./${name})`),
+        h('p', { class: 'muted' }, 'Without --local-dir the files go into Hugging Face\'s own cache folder (~/.cache/huggingface). That is meant for programs, not for picking a file by hand.')),
+      section('From a program',
+        codeBlock(ds ? `from datasets import load_dataset\n\nds = load_dataset("${pub}")` : `from transformers import AutoModel\n\nmodel = AutoModel.from_pretrained("${pub}")`, 'Python (after the two export lines above)'),
+        gguf ? codeBlock(`llama-server --model-url ${o}/${enc(pub)}/resolve/main/${enc(gguf)}`, 'llama.cpp (first GGUF file in this repository)') : null));
   }
 
   let tabBar, shown = ['files', 'readme', 'revisions', 'use'].includes(route.query.tab) ? route.query.tab : 'files';
