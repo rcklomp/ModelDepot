@@ -26,6 +26,7 @@ a live server, `hub/` = the GUI API). The principles in the README (storage is t
   too: `git pull --ff-only` first, never force-push, never rebase published commits.
 - A change lands on `main`; deploying it to a computer is a separate step (`docs/DEPLOYMENT.md`). Say that plainly instead of claiming a deploy.
 - Small commits, one change each; code first, its doc in the same commit. Commit messages end with the attribution lines from the session's system reminder.
+- A person who only uses the GUI must never need a terminal. Every way of getting something in or out has a button in the GUI (Upload; Download buttons and the .zip on a repository page); a command is the second way, not the only one. Before calling a GUI change done, click through it in a real browser, as someone who has never seen it.
 - Instructions for people (README, `docs/`) start from nothing: say what to install, which folder to be in and how to check it, and test them from an empty folder.
   Do not assume what kind of computer they have either (a NAS, a Mac, a Linux server; Intel or ARM): write what applies to all of them, and give every difference (CPU type, `sudo`, folder paths) as a choice with a way to find out which one applies. A script prints only advice that is true for the choice that was made.
 
