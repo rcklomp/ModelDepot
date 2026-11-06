@@ -1,10 +1,11 @@
 // Upload your own model or dataset: files go one request each into a server-side session (PUT, streamed from disk by the browser),
 // then the session is published as one new revision. The state lives at module level, so an upload keeps running if you open another page.
+import { suggestId } from '../names.js';
 import { h, icon, api, qs, bytes, speed, eta, pct, plural, seg, codeBlock, confirmDialog, askToken, tokens, toast, origin, refreshStatus, setTitle, state, emit, repoHref, ApiError } from '../lib.js';
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/;
 const SHOW = 200;
-const U = { type: 'model', id: '', summary: '', replace: false, files: new Map(), skipped: 0, reading: false, phase: 'edit', session: '', queue: [], err: null, result: null,
+const U = { type: 'model', id: '', idAuto: false, folder: '', summary: '', replace: false, files: new Map(), skipped: 0, reading: false, phase: 'edit', session: '', queue: [], err: null, result: null,
   run: 0, xhr: null, doneBytes: 0, doneCount: 0, totalBytes: 0, samples: [] };
 let view = null, lib = [], ns = '', R = null, timer = 0;
 
@@ -38,6 +39,15 @@ function addFiles(items, strip) {
     if (p.split('/').some((s) => s.startsWith('.'))) { U.skipped++; continue; }
     U.files.set(p, { file, path: p, size: file.size, status: 'wait', sent: 0 });
   }
+  suggest();
+}
+
+/** Fill in the repository id from what was picked (the folder's name, or the one file's name), unless the person typed their own. */
+function suggest() {
+  if (U.id.trim() && !U.idAuto) return;
+  const s = suggestId(U.folder, list().map((f) => f.path));
+  U.id = s;
+  U.idAuto = !!s;
 }
 
 // ---------------------------------------------------------------- the target repository
@@ -114,6 +124,7 @@ async function start() {
     U.result = res;
     U.files.clear();
     U.skipped = 0;
+    U.folder = '';
     U.session = '';
     setPhase('done');
     refreshStatus({ quiet: true }).catch(() => {});
@@ -155,19 +166,20 @@ let E = null;                                           // references into the e
 function draw() {
   if (!view) return;
   view.replaceChildren(h('div', { class: 'page-head' }, h('h1', null, 'Upload')),
-    h('p', null, 'Put your own model or dataset on this server. Machines on your network can then fetch it like anything else in the library.'),
+    h('p', null, 'Put your own model or dataset on this server: add the files from this computer, check the name, press Upload. Machines on your network can then fetch it like anything else in the library.'),
     U.phase === 'edit' ? editPanel() : U.phase === 'done' ? donePanel() : runPanel(), cliNote());
 }
 
 function editPanel() {
-  const idIn = h('input', { type: 'text', id: 'up-id', value: U.id, placeholder: 'my-model   or   org/my-model', spellcheck: 'false', autocomplete: 'off', oninput: () => { U.id = idIn.value; refreshEdit(); } });
+  const idIn = h('input', { type: 'text', id: 'up-id', value: U.id, placeholder: 'my-model   or   org/my-model', spellcheck: 'false', autocomplete: 'off', oninput: () => { U.id = idIn.value; U.idAuto = false; refreshEdit(); } });
   const sumIn = h('input', { type: 'text', id: 'up-sum', value: U.summary, maxlength: '200', placeholder: 'Optional: what is in this upload', oninput: () => { U.summary = sumIn.value; } });
   const rep = h('input', { type: 'checkbox', id: 'up-rep', checked: U.replace, onchange: () => { U.replace = rep.checked; refreshEdit(); } });
   const fileIn = h('input', { type: 'file', multiple: true, class: 'sr', tabindex: '-1', 'aria-hidden': 'true', onchange: () => { addFiles([...fileIn.files].map((file) => ({ file, path: file.name })), false); fileIn.value = ''; refreshEdit(); } });
   const dirIn = h('input', { type: 'file', webkitdirectory: true, class: 'sr', tabindex: '-1', 'aria-hidden': 'true', onchange: () => {
+    if (dirIn.files.length) U.folder = (dirIn.files[0].webkitRelativePath || '').split('/')[0];
     addFiles([...dirIn.files].map((file) => ({ file, path: file.webkitRelativePath || file.name })), true); dirIn.value = ''; refreshEdit(); } });
   const zone = h('div', { class: 'drop' }, icon('upload', 26), h('p', { class: 'drop-t' }, 'Drop files or a folder here'),
-    h('p', { class: 'muted' }, 'A folder is read with everything inside it; its own name is not part of the path.'),
+    h('p', { class: 'muted' }, 'A folder is read with everything inside it. Its name becomes the suggested repository name; it is not part of the file paths.'),
     h('div', { class: 'row gap wrap center' }, h('button', { type: 'button', class: 'btn', onclick: () => fileIn.click() }, 'Choose files'),
       h('button', { type: 'button', class: 'btn', onclick: () => dirIn.click() }, 'Choose a folder')), fileIn, dirIn);
   zone.addEventListener('dragover', (e) => { e.preventDefault(); zone.classList.add('over'); });
@@ -179,20 +191,23 @@ function editPanel() {
     U.reading = true;
     refreshEdit();
     try {
-      if (entries.length) addFiles(await walkEntries(entries), entries.length === 1 && entries[0].isDirectory);
+      if (entries.length) {
+        if (entries.length === 1 && entries[0].isDirectory) U.folder = entries[0].name;
+        addFiles(await walkEntries(entries), entries.length === 1 && entries[0].isDirectory);
+      }
       else addFiles([...dt.files].map((file) => ({ file, path: file.name })), false);
     } catch { toast('Could not read that folder. Try “Choose a folder” instead.', { kind: 'error' }); }
     U.reading = false;
     refreshEdit();
   });
-  E = { hint: h('p', { class: 'up-hint', 'aria-live': 'polite' }), repNote: h('p', { class: 'callout', hidden: true }), zoneNote: h('p', { class: 'muted' }), list: h('div'), sum: h('p', { class: 'sum' }),
+  E = { idIn, hint: h('p', { class: 'up-hint', 'aria-live': 'polite' }), repNote: h('p', { class: 'callout', hidden: true }), zoneNote: h('p', { class: 'muted' }), list: h('div'), sum: h('p', { class: 'sum' }),
     space: h('p', { class: 'callout bad', role: 'alert', hidden: true }), btn: h('button', { type: 'button', class: 'btn primary big', onclick: start }, icon('upload', 18), h('span')), why: h('p', { class: 'muted hint' }), zone };
   const form = h('div', { class: 'upload' },
+    h('section', { class: 'card' }, h('h2', null, 'Files'), zone, E.zoneNote, E.list, E.sum),
     h('section', { class: 'card' }, h('h2', null, 'Where to'),
       h('div', { class: 'field' }, h('label', null, 'Kind'), seg([['model', 'Model'], ['dataset', 'Dataset']], U.type, (v) => { U.type = v; refreshEdit(); }, 'Kind of repository')),
       h('div', { class: 'field' }, h('label', { for: 'up-id' }, 'Repository id'), idIn, E.hint),
-      h('div', { class: 'field' }, h('label', { for: 'up-sum' }, 'Commit message'), sumIn)),
-    h('section', { class: 'card' }, h('h2', null, 'Files'), zone, E.zoneNote, E.list, E.sum,
+      h('div', { class: 'field' }, h('label', { for: 'up-sum' }, 'Commit message'), sumIn),
       h('label', { class: 'check' }, rep, h('span', null, h('b', null, 'Replace the repository\'s current files'), h('span', { class: 'muted block' },
         'Files that are in the repository now but not in this upload are removed from the new revision (the old revision stays under Revisions). Off: your files are added to the current ones, and the same path is overwritten.'))),
       E.repNote),
@@ -203,10 +218,12 @@ function editPanel() {
 
 function refreshEdit() {
   if (!E || !view || U.phase !== 'edit') return;
+  if (E.idIn && E.idIn.value !== U.id) E.idIn.value = U.id;
   const t = target(), files = list(), total = sizeSum();
   E.hint.className = 'up-hint' + (t.error ? ' err' : ' muted');
   E.hint.textContent = t.error ? t.error : !U.id.trim() ? 'A bare name is fine: the server adds its own organisation (usually “local”).'
-    : t.unknownNs ? `Published as ${t.id}, with the server's own organisation in front (usually “local”).` : t.added ? `Will be published as ${t.id}.` : t.exists ? `${t.id} is in the library.` : `${t.id} will be created.`;
+    : (t.unknownNs ? `Published as ${t.id}, with the server's own organisation in front (usually “local”).` : t.added ? `Will be published as ${t.id}.` : t.exists ? `${t.id} is in the library.` : `${t.id} will be created.`)
+      + (U.idAuto ? ' The name comes from what you picked: change it if you like.' : '');
   E.repNote.hidden = !(t.exists && t.id);
   E.repNote.replaceChildren(icon('warn', 15), h('span', null, U.replace ? `This adds a new revision to ${t.id}, and the files that are not in this upload are left out of it.` : `This adds a new revision to ${t.id}.`));
   E.zoneNote.textContent = U.reading ? 'Reading the folder…' : U.skipped ? `Skipped ${plural(U.skipped, 'hidden file')} (names starting with a dot, like .DS_Store): the server refuses them.` : '';
@@ -215,9 +232,9 @@ function refreshEdit() {
   E.list.replaceChildren(...(files.length ? [h('div', { class: 'files' },
     h('div', { class: 'urow head', 'aria-hidden': 'true' }, h('span', null, 'Path'), h('span', { class: 'r' }, 'Size'), h('span')),
     ...rows.map((f) => h('div', { class: 'urow' }, h('span', { class: 'path' }, f.path), h('span', { class: 'r' }, bytes(f.size)),
-      h('button', { type: 'button', class: 'btn sm ghost', 'aria-label': 'Remove ' + f.path, title: 'Remove from this upload', onclick: () => { U.files.delete(f.path); refreshEdit(); } }, icon('x', 13)))),
+      h('button', { type: 'button', class: 'btn sm ghost', 'aria-label': 'Remove ' + f.path, title: 'Remove from this upload', onclick: () => { U.files.delete(f.path); suggest(); refreshEdit(); } }, icon('x', 13)))),
     files.length > SHOW ? h('p', { class: 'muted pad' }, `… and ${files.length - SHOW} more files.`) : null)] : []));
-  E.sum.replaceChildren(...(files.length ? [`${plural(files.length, 'file')} · ${bytes(total)} `, h('button', { type: 'button', class: 'linklike', onclick: () => { U.files.clear(); U.skipped = 0; refreshEdit(); } }, 'Remove all')] : []));
+  E.sum.replaceChildren(...(files.length ? [`${plural(files.length, 'file')} · ${bytes(total)} `, h('button', { type: 'button', class: 'linklike', onclick: () => { U.files.clear(); U.skipped = 0; U.folder = ''; suggest(); refreshEdit(); } }, 'Remove all')] : []));
   const free = state.status ? state.status.free_bytes : null;
   const tooBig = free != null && total > free;
   E.space.hidden = !tooBig;
@@ -285,7 +302,7 @@ function donePanel() {
     h('p', null, h('b', null, r.created ? `Published ${r.id} at ${short}` : `Nothing changed: ${r.id} already has exactly these files (at ${short})`)),
     h('p', { class: 'muted' }, `${plural(r.files, 'file')} in the repository.${r.created ? ' Machines on your network can fetch it now.' : ''}`))),
   h('div', { class: 'row gap' }, h('a', { class: 'btn primary', href: repoHref(r.type, r.id) }, 'Open the repository'),
-    h('button', { type: 'button', class: 'btn', onclick: () => { U.id = ''; U.summary = ''; U.replace = false; U.result = null; setPhase('edit'); } }, 'Upload more')));
+    h('button', { type: 'button', class: 'btn', onclick: () => { U.id = ''; U.idAuto = false; U.summary = ''; U.replace = false; U.result = null; setPhase('edit'); } }, 'Upload more')));
 }
 
 const cliText = () => [`export HF_ENDPOINT=${origin()}`, 'export HF_HUB_DISABLE_XET=1', 'export HF_TOKEN=<admin token>', '',

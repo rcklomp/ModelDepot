@@ -25,7 +25,7 @@ hf download Qwen/Qwen3-0.6B
 - **"Wanted":** when a machine asks for a model the library lacks, it shows up with a one-click Download.
 - **Models and datasets**, including the legacy short names (`gpt2`, `squad`). Tested with the real `huggingface_hub`, `hf download --repo-type dataset` and `datasets.load_dataset`.
 - **Take files out without a terminal:** every file on a repository page has a Download button, and *Download all as .zip* gives the whole revision (built while it is sent, so it needs no extra disk space; a model over 4 GB is fine). That is the way to get a model into an app that asks you for a file (Draw Things, ComfyUI, LM Studio and the like): download it, then import it in the app from disk. In a terminal, `hf download <repo> --local-dir <folder>` does the same.
-- **Publish your own:** push your fine-tunes and datasets with the normal tools (`hf upload`, `HfApi.upload_folder`, `HF_TOKEN=<admin token>`) or drag a folder into the GUI's Upload page. Each upload is one new revision; old revisions keep serving their bytes.
+- **Publish your own:** push your fine-tunes and datasets with the normal tools (`hf upload`, `HfApi.upload_folder`, `HF_TOKEN=<admin token>`) or pick or drop files or a folder on the GUI's Upload page, which suggests the repository name from what you picked. Each upload is one new revision; old revisions keep serving their bytes.
 - **Safe by construction:** blobs are stored by sha256 and never change; garbage collection and delete can never remove the files of a running download; writes are fsync'd.
 
 ## Run it (any computer with Docker)
