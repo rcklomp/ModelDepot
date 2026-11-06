@@ -12,6 +12,7 @@ One Python process (FastAPI, one uvicorn worker) in one container. Download jobs
                                   Filesystem storage under one root (MIRROR_ROOT=/data)
  download job  ─ python -m server.hub.runner ─►  ingester (HF / Civitai) ─► staging/ ─► verify ─► blobs/ ─► manifest ─► ref
  upload (Hub protocol or browser) ─► staging/uploads/ ─► hash once ─► [store lock] blobs/ ─► manifest ─► ref   (server/hub/upload.py)
+ browser download of a file or a revision ◄─ blobs/ (a plain link, or one .zip built while it is sent)   (server/hub/export.py)
 ```
 
 ## The store (plain files, rsync-portable)

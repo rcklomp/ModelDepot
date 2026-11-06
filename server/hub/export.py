@@ -28,7 +28,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from ..adapters.hf_adapter import _parse_range
-from ..repository import FileNotFound, RepositoryCore, RevisionNotFound
+from ..repository import FileNotFound, RepositoryCore, RepositoryNotFound, RevisionNotFound
 from ..storage import public_repo_id
 
 TICKET_SECONDS = 600
@@ -98,10 +98,10 @@ def file_response(repo: RepositoryCore, core_id: str, commit: str, path: str, re
         resolved = repo.get_file(core_id, commit, path)
         if not repo.blob_path(resolved.digest).is_file():
             raise FileNotFound(path)
-    except (FileNotFound, RevisionNotFound):
+    except (FileNotFound, RepositoryNotFound, RevisionNotFound):
         raise HTTPException(404, f"{path} is not in this repository")
     size, etag = resolved.size, f'"{resolved.digest}"'
-    headers = {"Content-Disposition": disposition(path.rsplit("/", 1)[-1]), "Accept-Ranges": "bytes", "ETag": etag, "Cache-Control": "no-store"}
+    headers = {"Content-Disposition": disposition(path.rsplit("/", 1)[-1]), "Accept-Ranges": "bytes", "ETag": etag, "Cache-Control": "private, no-cache"}
     start, end, status = 0, size - 1, 200
     rng = request.headers.get("range")
     if rng and size and request.headers.get("if-range", etag) == etag:            # If-Range with another ETag: the file changed, send all of it
@@ -185,7 +185,7 @@ def archive_response(repo: RepositoryCore, core_id: str, commit: str) -> Streami
     not scatter them over the Downloads folder."""
     try:
         m = repo.get_manifest(core_id, commit)
-    except RevisionNotFound:
+    except (RepositoryNotFound, RevisionNotFound):
         raise HTTPException(404, "that revision is not in this repository")
     if not m.files:
         raise HTTPException(404, "this revision has no files")
@@ -195,5 +195,5 @@ def archive_response(repo: RepositoryCore, core_id: str, commit: str) -> Streami
     if missing:
         raise HTTPException(409, f"{missing[0]} is missing from the store (run Check integrity on the Storage page)")
     top = last_segment(core_id)
-    headers = {"Content-Disposition": disposition(top + ".zip"), "Cache-Control": "no-store"}
+    headers = {"Content-Disposition": disposition(top + ".zip"), "Cache-Control": "private, no-cache"}
     return StreamingResponse(iter_zip(repo, list(m.files), top, zip_date(m.revision.fetched_at)), media_type="application/zip", headers=headers)

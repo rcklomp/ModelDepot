@@ -170,3 +170,34 @@ def test_downloads_still_work_when_the_server_is_read_only(make_live):
     api = Api(live, token=None)
     assert _zip(api.get("/api/hub/archive", id="acme/tiny")).read("tiny/README.md") == FILES["README.md"]
     assert api.get(f"/acme/tiny/resolve/{COMMIT}/README.md", token=None).content == FILES["README.md"]
+
+
+def test_a_link_to_something_deleted_since_is_a_404_not_a_crash(make_live):
+    live, api = _locked(make_live)
+    file_url, zip_url = _link(api, path="config.json")["url"], _link(api)["url"]
+    assert httpx.get(live.url + file_url).status_code == 200
+    live.repo.delete_repository("acme/tiny")
+    assert httpx.get(live.url + file_url).status_code == 404
+    assert httpx.get(live.url + zip_url).status_code == 404
+
+
+def test_odd_repository_ids_and_revisions_are_a_404(hub):
+    live, api = hub
+    stage_repo(live.repo)
+    for bad in ("", "../../etc", "..", "acme/../tiny", "/etc/passwd", "acme//tiny", "a" * 500):
+        assert api.get("/api/hub/archive", id=bad).status_code == 404, bad
+        assert api.get("/api/hub/download-link", id=bad).status_code == 404, bad
+    for rev in ("../x", "..", "x" * 300):
+        assert api.get("/api/hub/archive", id="acme/tiny", rev=rev).status_code == 404, rev
+
+
+def test_a_client_that_hangs_up_halfway_leaves_the_server_working(hub):
+    live, api = hub
+    stage_repo(live.repo, "acme/m", {"a.bin": b"a" * (8 * export.CHUNK), "b.bin": b"b" * 10})
+    for route in ("/api/hub/archive?id=acme/m", f"/acme/m/resolve/{COMMIT}/a.bin"):
+        with httpx.stream("GET", live.url + route) as r:
+            first = next(r.iter_bytes(65536))                                 # read a little, then drop the connection
+            assert first
+    time.sleep(0.3)
+    assert _zip(api.get("/api/hub/archive", id="acme/m")).read("m/b.bin") == b"b" * 10
+    assert api.get("/api/hub/status").status_code == 200

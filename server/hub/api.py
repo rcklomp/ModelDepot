@@ -117,7 +117,7 @@ def create_router(ctx) -> APIRouter:
         core = core_repo_id(type, id)
         try:
             commit = ctx.repo.resolve_ref(core, rev) if rev else library._latest_commit(ctx.repo, core)
-        except (RepositoryNotFound, RevisionNotFound):
+        except (RepositoryNotFound, RevisionNotFound, OSError):          # OSError: a name too long for the file system is not a repository either
             commit = None
         if not commit:
             raise HTTPException(404, "not in the library")
