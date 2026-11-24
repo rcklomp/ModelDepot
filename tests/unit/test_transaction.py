@@ -353,3 +353,18 @@ def test_the_license_of_the_upstream_card_is_recorded(repo: RepositoryCore, tmp_
     snap = replace(_make_snapshot("org/said", "b" * 40, tmp_path / "b", {"f.txt": b"x"}), license_name="apache-2.0")
     transaction.ingest(repo, snap, license_name="mit")                                            # what the caller says wins
     assert repo.get_manifest("org/said", "b" * 40).revision.license.name == "mit"
+
+
+def test_the_same_commit_again_fills_in_a_missing_license_and_never_replaces_one(repo: RepositoryCore, tmp_path: Path):
+    """A revision stored before licenses were recorded gets its license when any file of the same commit is downloaded again."""
+    for d in "abc":
+        (tmp_path / d).mkdir()
+    commit = "c" * 40
+    transaction.ingest(repo, _make_snapshot("org/late", commit, tmp_path / "a", {"f.txt": b"x"}))
+    assert repo.get_manifest("org/late", commit).revision.license is None
+    again = transaction.ingest(repo, _make_snapshot("org/late", commit, tmp_path / "b", {"f.txt": b"x"}), license_name="mit")
+    assert again.published is False and again.added == 0
+    m = repo.get_manifest("org/late", commit)
+    assert m.revision.license.name == "mit" and [f.path for f in m.files] == ["f.txt"]
+    transaction.ingest(repo, _make_snapshot("org/late", commit, tmp_path / "c", {"f.txt": b"x"}), license_name="other")
+    assert repo.get_manifest("org/late", commit).revision.license.name == "mit"

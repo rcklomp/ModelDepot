@@ -208,7 +208,7 @@ class RepositoryCore:
                     raise RevisionConflict(
                         f"{f.path} in commit {commit[:12]} is {cur.blob} in the library but {f.blob} in what arrived: "
                         f"the library's copy is kept and nothing was added")
-            if not added:
+            if not added and (old.revision.license or not manifest.revision.license):   # a license learned later is still recorded
                 self._events.emit(events.REVISION_PUBLISHED, repo_id=repo_id, commit=commit, file_count=len(old.files),
                                   note="already-published (idempotent)")
                 return False, []
