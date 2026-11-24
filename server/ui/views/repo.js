@@ -32,7 +32,9 @@ export default async function repo(page, route) {
     h('dl', { class: 'meta' },
       meta('Size', bytes(d.size_bytes)), meta('Files', String(d.files)),
       meta('Commit', h('span', { class: 'row gap-s' }, h('code', { title: d.commit }, d.commit.slice(0, 8)), copyBtn(d.commit, { label: '', title: 'Copy the full commit id' }))),
-      meta('Licence', d.license || 'not stated'), meta('Updated', dateTime(d.updated)),
+      meta('Licence', d.license || (/^#{1,6}\s*licen[cs]e/im.test(d.readme || '')      // no licence field on the card, but the README has a section about it
+        ? h('button', { class: 'linklike', type: 'button', onclick: () => tabBar.querySelector('[data-key=readme]').click() }, 'not declared: see the README')
+        : 'not stated')), meta('Updated', dateTime(d.updated)),
       meta('Source', srcUrl ? h('a', { href: srcUrl, target: '_blank', rel: 'noopener noreferrer' }, sourceName(d.source), ' ', icon('ext', 12)) : sourceName(d.source))));
 
   const panel = h('div', { class: 'tab-panel', role: 'tabpanel' });
