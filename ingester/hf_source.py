@@ -47,6 +47,15 @@ class StagedSnapshot:
     commit: str          # resolved 40-char commit SHA
     staging_dir: Path
     files: list[StagedFile]
+    license_name: str | None = None   # from the upstream card, when it names one
+
+
+def card_license(info) -> str | None:
+    """The license a Hub repo's card declares: a string, or (some datasets) a list of them."""
+    lic = getattr(getattr(info, "card_data", None), "license", None)
+    if isinstance(lic, (list, tuple)):
+        lic = ", ".join(str(x) for x in lic)
+    return lic if isinstance(lic, str) and lic else None
 
 
 # Patterns we never ingest even if upstream has them.
@@ -177,7 +186,7 @@ def fetch(repo_id: str, staging_dir: Path, *, revision: str = "main",
 
     return StagedSnapshot(
         repo_id=core_repo_id(repo_type, repo_id), revision_requested=revision, commit=commit,
-        staging_dir=staging_dir, files=staged,
+        staging_dir=staging_dir, files=staged, license_name=card_license(info),
     )
 
 

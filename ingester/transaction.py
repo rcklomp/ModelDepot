@@ -108,7 +108,7 @@ def ingest(repo: RepositoryCore, snapshot: StagedSnapshot, *,
     # blobs as unreferenced and delete them (server/locks.py). The download itself happens BEFORE this call, outside the lock.
     with repo.ingest_lock():
         return _ingest_locked(repo, snapshot, source_kind=source_kind, source_ref=source_ref, ref_name=ref_name,
-                              license_name=license_name, update_ref=update_ref,
+                              license_name=license_name or snapshot.license_name, update_ref=update_ref,
                               allow_incomplete_shards=allow_incomplete_shards, progress=progress)
 
 

@@ -334,3 +334,22 @@ def test_two_ingests_of_one_commit_at_the_same_time_lose_nothing(repo: Repositor
     [t.join() for t in threads]
     assert not errors, errors
     assert sorted(f.path for f in repo.list_files("o/r", commit)) == [f"f{i}.bin" for i in range(6)]
+
+
+def test_the_license_of_the_upstream_card_is_recorded(repo: RepositoryCore, tmp_path: Path):
+    """A Hugging Face download used to record no license: only the caller could pass one, and the GUI's runner never did."""
+    from dataclasses import replace
+    from types import SimpleNamespace as NS
+    from ingester.hf_source import card_license
+
+    assert card_license(NS(card_data=NS(license="apache-2.0"))) == "apache-2.0"
+    assert card_license(NS(card_data=NS(license=["mit", "cc-by-4.0"]))) == "mit, cc-by-4.0"       # some datasets list several
+    assert card_license(NS(card_data=None)) is None and card_license(NS(card_data=NS(license=None))) is None
+
+    (tmp_path / "a").mkdir(); (tmp_path / "b").mkdir()
+    snap = replace(_make_snapshot("org/carded", "a" * 40, tmp_path / "a", {"f.txt": b"x"}), license_name="apache-2.0")
+    transaction.ingest(repo, snap)
+    assert repo.get_manifest("org/carded", "a" * 40).revision.license.name == "apache-2.0"
+    snap = replace(_make_snapshot("org/said", "b" * 40, tmp_path / "b", {"f.txt": b"x"}), license_name="apache-2.0")
+    transaction.ingest(repo, snap, license_name="mit")                                            # what the caller says wins
+    assert repo.get_manifest("org/said", "b" * 40).revision.license.name == "mit"
